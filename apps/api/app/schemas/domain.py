@@ -195,7 +195,16 @@ class AuditMetadata(BaseModel):
 # MissionState — The Locked Top-Level Contract
 # ---------------------------------------------------------------------------
 
-class MissionState(BaseModel):
+class GraphState(BaseModel):
+    """
+    Base state for all LangGraph nodes.
+    Ensures every node receives standard routing/identification metadata.
+    """
+    mission_id: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    mock_mode: bool = True
+
+class MissionState(GraphState):
     """
     LOCKED API CONTRACT — Do NOT change this shape.
 
@@ -329,7 +338,7 @@ class RouteScenario(BaseModel):
     is_recommended: bool
 
 
-class ScenariosResponse(BaseModel):
+class ScenariosResponse(GraphState):
     """
     LOCKED API CONTRACT — Module 04+.
 
