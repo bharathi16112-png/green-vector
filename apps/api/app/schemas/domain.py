@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, Literal
 from datetime import datetime
 from enum import Enum
+from .agent_context import AgentContext
 
 
 # ---------------------------------------------------------------------------
@@ -223,14 +224,15 @@ class MissionState(GraphState):
         audit        → state["audit"]
         mock_mode    → True now, False after Module 05
     """
-    mission: MissionOverview
-    recommendation: AIRecommendation
-    tradeoff: TradeOffMetrics
-    impact: OperationalImpact
-    explainability: Explainability
-    agents: list[AgentStatus]
-    orchestrator: OrchestratorMetadata
-    audit: AuditMetadata
+    context: AgentContext = Field(default_factory=AgentContext)
+    mission: Optional[MissionOverview] = None
+    recommendation: Optional[AIRecommendation] = None
+    tradeoff: Optional[TradeOffMetrics] = None
+    impact: Optional[OperationalImpact] = None
+    explainability: Optional[Explainability] = None
+    agents: list[AgentStatus] = Field(default_factory=list)
+    orchestrator: Optional[OrchestratorMetadata] = None
+    audit: Optional[AuditMetadata] = None
     mock_mode: bool = True
 
 

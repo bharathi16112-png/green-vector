@@ -1,6 +1,9 @@
-from typing import Any
-from app.schemas.domain import GraphState
+from abc import ABC, abstractmethod
+from app.schemas.domain import MissionState
 
-class BaseAgent:
-    async def execute(self, state: GraphState) -> GraphState:
-        raise NotImplementedError('execute() must be implemented by subclasses')
+class BaseAgent(ABC):
+    name: str
+
+    @abstractmethod
+    async def execute(self, state: MissionState) -> MissionState:
+        pass
