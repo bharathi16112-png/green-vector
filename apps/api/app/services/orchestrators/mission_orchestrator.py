@@ -13,16 +13,14 @@ In Module 05, to activate LangGraph:
 
 import uuid
 from datetime import datetime, timedelta
+from app.core.config import settings
 from app.schemas.domain import (
     MissionState, MissionOverview, AIRecommendation, RecommendationOption,
     TradeOffMetrics, Explainability, ExplainabilityEvidence, OperationalImpact,
     AgentStatus, AgentStatusEnum, OrchestratorMetadata, AuditMetadata,
-    RiskLevel, MissionStatus, DecisionEnum,
+    RiskLevel, MissionStatus,
     DispatcherDecision, DecisionResponse
 )
-
-# Toggle this via environment config in production
-MOCK_MODE = True
 
 
 # ---------------------------------------------------------------------------
@@ -34,7 +32,7 @@ async def run_mission_orchestration(mission_id: str) -> MissionState:
     Entry point for mission orchestration.
     Routes to mock or real LangGraph based on MOCK_MODE.
     """
-    if MOCK_MODE:
+    if settings.mock_mode:
         return _mock_execute(mission_id)
     else:
         return await _langgraph_execute(mission_id)  # Module 05
@@ -51,7 +49,7 @@ async def submit_dispatcher_decision(
         status="RECORDED",
         audit_id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
         timestamp=datetime.utcnow(),
-        mock_mode=MOCK_MODE,
+        mock_mode=settings.mock_mode,
     )
 
 
@@ -241,7 +239,7 @@ def _mock_execute(mission_id: str) -> MissionState:
         total_execution_time_ms=1920,
         completed_at=t + timedelta(milliseconds=1920),
         state="COMPLETED",
-        mock_mode=True,
+        mock_mode=settings.mock_mode,
     )
 
     audit = AuditMetadata(
@@ -260,7 +258,7 @@ def _mock_execute(mission_id: str) -> MissionState:
         agents=agents,
         orchestrator=orchestrator,
         audit=audit,
-        mock_mode=MOCK_MODE,
+        mock_mode=settings.mock_mode,
     )
 
 
