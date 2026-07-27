@@ -59,7 +59,7 @@ class ExplainabilityAgent(BaseAgent):
                 
                 # 3. Call LLM Service
                 llm_service = LLMService()
-                result = llm_service.generate(
+                result = await llm_service.generate_async(
                     prompt=full_prompt, 
                     prompt_version=prompt_def.version,
                     response_schema=LLMExplainabilityResponse

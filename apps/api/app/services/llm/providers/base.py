@@ -10,7 +10,7 @@ class LLMProvider(ABC):
         self.config = config
 
     @abstractmethod
-    def generate(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
+    async def generate_async(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
         """
         Generates a structured response from the LLM.
         

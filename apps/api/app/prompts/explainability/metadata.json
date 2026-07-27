@@ -1,4 +1,7 @@
 {
   "version": "explainability-v1.0.0",
-  "description": "Transforms verified operational facts into a dispatcher narrative."
+  "owner": "Agentic Platform Team",
+  "description": "Transforms verified operational facts into a dispatcher narrative.",
+  "last_updated": "2026-07-27",
+  "supported_models": ["gemini-2.0-flash", "gemini-1.5-pro"]
 }

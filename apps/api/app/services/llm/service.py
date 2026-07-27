@@ -57,9 +57,9 @@ class LLMService:
         if cls._failure_count >= cls.MAX_FAILURES:
             logger.warning(f"LLM Circuit Breaker tripped after {cls.MAX_FAILURES} failures.")
             
-    def generate(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
+    async def generate_async(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
         """
-        Execute LLM generation with circuit breaking and retries.
+        Execute LLM generation with circuit breaking and retries asynchronously.
         """
         if self._is_circuit_open():
             logger.warning("LLM Circuit Breaker is OPEN. Failing fast.")
@@ -67,7 +67,7 @@ class LLMService:
             
         try:
             # We pass the schema directly to the provider for Structured Output
-            result = self.provider.generate(prompt, prompt_version, response_schema)
+            result = await self.provider.generate_async(prompt, prompt_version, response_schema)
             # Reset failure count on success
             self.__class__._failure_count = 0
             return result

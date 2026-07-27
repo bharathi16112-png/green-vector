@@ -17,9 +17,15 @@ class GeminiProvider(LLMProvider):
     
     def __init__(self, config: LLMConfiguration):
         super().__init__(config)
-        self.client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = None
 
-    def generate(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
+    @property
+    def client(self) -> genai.Client:
+        if self._client is None:
+            self._client = genai.Client(api_key=settings.gemini_api_key)
+        return self._client
+
+    async def generate_async(self, prompt: str, prompt_version: str, response_schema: Type[BaseModel]) -> GenerationResult:
         start_time = time.time()
         
         # Configure model parameters and enforce JSON schema
@@ -31,7 +37,8 @@ class GeminiProvider(LLMProvider):
             response_schema=response_schema
         )
         
-        response = self.client.models.generate_content(
+        # Use aio if available in google-genai
+        response = await self.client.aio.models.generate_content(
             model=self.config.model,
             contents=prompt,
             config=gen_config
