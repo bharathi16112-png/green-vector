@@ -5,11 +5,13 @@ import { RecommendationTab } from './tabs/RecommendationTab';
 import { ExecutionTab } from './tabs/ExecutionTab';
 import { AuditTab } from './tabs/AuditTab';
 import { ContrailIntelligencePanel } from '../../contrail-map/components/ContrailIntelligencePanel';
+import { TimelinePanel } from '../../timeline/components/TimelinePanel';
 
 const TABS = [
   { id: 'overview' as const, label: 'Overview' },
   { id: 'recommendation' as const, label: 'Recommendation' },
   { id: 'map' as const, label: 'Contrail Map' },
+  { id: 'timeline' as const, label: 'Timeline' },
   { id: 'execution' as const, label: 'Execution' },
   { id: 'audit' as const, label: 'Audit' },
 ];
@@ -51,6 +53,9 @@ export function MissionBody({ state }: { state: MissionState }) {
         )}
         {activeTab === 'map' && (
           <ContrailIntelligencePanel missionId={state.mission.mission_id} />
+        )}
+        {activeTab === 'timeline' && (
+          <TimelinePanel missionId={state.mission.mission_id} flightNumber={state.mission.flight_number} />
         )}
         {activeTab === 'execution' && (
           <ExecutionTab agents={state.agents} orchestrator={state.orchestrator} />

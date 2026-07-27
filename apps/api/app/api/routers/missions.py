@@ -9,6 +9,8 @@ from app.services.orchestrators.mission_orchestrator import (
     run_mission_orchestration, submit_dispatcher_decision
 )
 from app.services.scenario_service import get_scenarios
+from app.schemas.responses.timeline import ExecutionTimelineResponse
+from app.services.timeline.timeline_service import get_mission_timeline
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -114,3 +116,10 @@ async def get_mission_scenarios(mission_id: str):
     In Module 06, this will invoke the LangGraph Scenario Generator node.
     """
     return await get_scenarios(mission_id)
+
+@router.get("/{mission_id}/timeline", response_model=ExecutionTimelineResponse)
+async def get_mission_timeline_endpoint(mission_id: str):
+    """
+    Returns the execution timeline representing the AI workflow steps.
+    """
+    return await get_mission_timeline(mission_id)
