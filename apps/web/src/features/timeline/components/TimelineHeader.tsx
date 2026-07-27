@@ -1,4 +1,4 @@
-import { Clock, Box, PlayCircle, CheckCircle2, XCircle } from 'lucide-react';
+import { Clock, Box } from 'lucide-react';
 import type { TimelineSummary } from '../services/timeline.service';
 
 export function TimelineHeader({ summary, flightNumber }: { summary: TimelineSummary, flightNumber: string }) {

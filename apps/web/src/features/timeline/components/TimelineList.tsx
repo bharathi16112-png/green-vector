@@ -1,4 +1,4 @@
-import { TimelineEvent } from '../services/timeline.service';
+import type { TimelineEvent } from '../services/timeline.service';
 import { TimelineEventCard } from './TimelineEventCard';
 
 export function TimelineList({ events }: { events: TimelineEvent[] }) {

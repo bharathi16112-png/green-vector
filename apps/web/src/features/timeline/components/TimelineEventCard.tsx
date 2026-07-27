@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { TimelineEvent, TimelineEventType } from '../services/timeline.service';
+import type { TimelineEvent } from '../services/timeline.service';
+import { TimelineEventType } from '../services/timeline.service';
 import { TimelineStatusBadge } from './TimelineStatusBadge';
 import { ChevronDown, ChevronRight, Activity, Bot, UserCheck, Flag, CheckCircle2 } from 'lucide-react';
 import { useTimelineStore } from '../store/timeline.store';

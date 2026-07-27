@@ -1,4 +1,4 @@
-import { Activity, Bot, UserCheck, Flag, CheckCircle2 } from 'lucide-react';
+import { Activity, Bot, UserCheck, Flag } from 'lucide-react';
 
 export function TimelineLegend() {
   return (

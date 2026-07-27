@@ -1,4 +1,4 @@
-import type { AgentStatusEnum } from '../../../../../packages/types';
+import type { AgentStatusEnum } from '../../../../../../packages/types';
 import { CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
 
 export function TimelineStatusBadge({ status }: { status: AgentStatusEnum }) {

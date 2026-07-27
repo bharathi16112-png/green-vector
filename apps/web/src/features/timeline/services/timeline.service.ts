@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AgentStatusEnum, ExplainabilityEvidence } from '../../../../../packages/types';
+import type { AgentStatusEnum, ExplainabilityEvidence } from '../../../../../../packages/types';
 
-export enum TimelineEventType {
-  MISSION_CREATED = "MISSION_CREATED",
-  AGENT_STARTED = "AGENT_STARTED",
-  AGENT_COMPLETED = "AGENT_COMPLETED",
-  LLM_STARTED = "LLM_STARTED",
-  LLM_COMPLETED = "LLM_COMPLETED",
-  DISPATCHER_DECISION = "DISPATCHER_DECISION",
-  MISSION_COMPLETED = "MISSION_COMPLETED"
-}
+export const TimelineEventType = {
+  MISSION_CREATED: "MISSION_CREATED",
+  AGENT_STARTED: "AGENT_STARTED",
+  AGENT_COMPLETED: "AGENT_COMPLETED",
+  LLM_STARTED: "LLM_STARTED",
+  LLM_COMPLETED: "LLM_COMPLETED",
+  DISPATCHER_DECISION: "DISPATCHER_DECISION",
+  MISSION_COMPLETED: "MISSION_COMPLETED"
+} as const;
+
+export type TimelineEventType = typeof TimelineEventType[keyof typeof TimelineEventType];
 
 export interface TimelineEventMetadata {
   execution_id?: string;
