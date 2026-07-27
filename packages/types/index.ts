@@ -56,15 +56,19 @@ export interface Verification {
 export interface Mission {
   id: string;
   status: string;
+  priority: string;
   flight: Flight;
   aircraft?: Aircraft;
   weather?: Weather;
+  weatherSummary?: string;
   route?: Route;
   contrail_analysis?: ContrailAnalysis;
+  analysisStatus?: string;
   recommendations: Recommendation[];
   dispatcher_decision?: Decision;
   captain_decision?: Decision;
   verification?: Verification;
+  lastUpdated: string;
 }
 
 export interface AgentResult {

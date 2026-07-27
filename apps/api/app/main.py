@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from app.api.routers import missions
 
 app = FastAPI(
     title="Green Vector Mission Control API",
@@ -16,6 +17,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(missions.router)
 
 class HealthResponse(BaseModel):
     status: str

@@ -51,15 +51,19 @@ class Verification(BaseModel):
 class Mission(BaseModel):
     id: str
     status: str
+    priority: str
     flight: Flight
     aircraft: Optional[Aircraft] = None
     weather: Optional[Weather] = None
+    weatherSummary: Optional[str] = None
     route: Optional[Route] = None
     contrail_analysis: Optional[ContrailAnalysis] = None
+    analysisStatus: Optional[str] = None
     recommendations: List[Recommendation] = []
     dispatcher_decision: Optional[Decision] = None
     captain_decision: Optional[Decision] = None
     verification: Optional[Verification] = None
+    lastUpdated: datetime
 
 class AgentResult(BaseModel):
     id: str
