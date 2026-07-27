@@ -164,6 +164,18 @@ class OperationalImpact(BaseModel):
     safety_assessment: str  # "No Impact", "Improved", etc.
 
 
+class LLMMetadata(BaseModel):
+    """LLM execution metrics for a node (Module 05+)."""
+    model: str
+    prompt_version: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+    retry_count: int
+    finish_reason: str
+    estimated_cost_usd: float
+
+
 class AgentStatus(BaseModel):
     """Single agent execution record. Designed to consume LangGraph node state directly."""
     agent_name: str
@@ -173,6 +185,7 @@ class AgentStatus(BaseModel):
     duration_ms: Optional[int] = None
     confidence: Optional[float] = None  # 0.0 to 1.0
     summary: Optional[str] = None
+    llm_metadata: Optional[LLMMetadata] = None
 
 
 class OrchestratorMetadata(BaseModel):

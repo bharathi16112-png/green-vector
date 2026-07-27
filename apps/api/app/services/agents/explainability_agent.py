@@ -1,5 +1,8 @@
 import time
+import logging
 from datetime import datetime
+from pydantic import BaseModel
+
 from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import (
     MissionState, AgentStatus, AgentStatusEnum,
@@ -7,10 +10,26 @@ from app.schemas.domain import (
     AIRecommendation, RecommendationOption, RiskLevel
 )
 from app.schemas.agent_outputs import ExplainabilityOutput
+from app.services.llm.service import LLMService, CircuitBreakerError
+from app.services.llm.prompt_registry import PromptRegistry
+from app.services.llm.prompt_builder import ExplainabilityPromptBuilder
+
+logger = logging.getLogger(__name__)
+
+# The schema we expect Gemini to strictly return
+class LLMExplainabilityResponse(BaseModel):
+    explainability_summary: str
+    evidence: list[ExplainabilityEvidence]
+    recommended_option_label: str
+    recommendation_reasoning: str
+    recommendation_confidence: float
+    recommendation_uncertainty: str
+    options: list[RecommendationOption]
+
 
 class ExplainabilityAgent(BaseAgent):
     name = "Explainability Engine"
-    version = "1.0.0"
+    version = "1.1.0"
     description = "Synthesizes agent outputs into a human-readable reasoning chain, evidence list, and dispatcher recommendation."
     error_strategy = ErrorStrategy.PARTIAL_COMPLETION
 
@@ -24,10 +43,73 @@ class ExplainabilityAgent(BaseAgent):
 
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
+        llm_metadata = None
 
-        if not state.mock_mode:
-            raise NotImplementedError("Real reasoning (Gemini) to be integrated in Module 07")
+        if state.mock_mode:
+            # Deterministic Mock Mode
+            self._apply_deterministic_fallback(state)
+        else:
+            # Real LLM Generation with Circuit Breaker
+            try:
+                # 1. Load Prompt Definition
+                prompt_def = PromptRegistry.get("explainability")
+                
+                # 2. Build Full Prompt with Context
+                full_prompt = ExplainabilityPromptBuilder.build(prompt_def, state)
+                
+                # 3. Call LLM Service
+                llm_service = LLMService()
+                result = llm_service.generate(
+                    prompt=full_prompt, 
+                    prompt_version=prompt_def.version,
+                    response_schema=LLMExplainabilityResponse
+                )
+                
+                # 4. Map structured response to state
+                parsed: LLMExplainabilityResponse = result.parsed_response
+                llm_metadata = result.metadata
+                
+                output = ExplainabilityOutput(
+                    reasoning=parsed.explainability_summary,
+                    confidence=parsed.recommendation_confidence,
+                    factors=[e.finding for e in parsed.evidence]
+                )
+                state.context.explainability = output
 
+                state.explainability = Explainability(
+                    summary=parsed.explainability_summary,
+                    evidence=parsed.evidence
+                )
+
+                state.recommendation = AIRecommendation(
+                    recommended_option=parsed.recommended_option_label,
+                    confidence=parsed.recommendation_confidence,
+                    reasoning_summary=parsed.recommendation_reasoning,
+                    uncertainty=parsed.recommendation_uncertainty,
+                    generated_at=datetime.utcnow(),
+                    options=parsed.options
+                )
+                logger.info(f"Explainability generation succeeded (cost: ${llm_metadata.estimated_cost_usd:.5f})")
+
+            except Exception as e:
+                logger.error(f"LLM generation failed, using deterministic fallback. Error: {e}")
+                self._apply_deterministic_fallback(state)
+
+        # Attach LLMMetadata if populated
+        state.agents.append(
+            AgentStatus(
+                agent_name=self.name,
+                status=AgentStatusEnum.COMPLETED,
+                confidence=state.recommendation.confidence if state.recommendation else 1.0,
+                duration_ms=int((time.time() - start) * 1000),
+                summary="Recommendation synthesized.",
+                llm_metadata=llm_metadata
+            )
+        )
+        return state
+
+    def _apply_deterministic_fallback(self, state: MissionState):
+        """Fallback to the deterministic mock data if LLM fails or is in mock mode."""
         output = ExplainabilityOutput(
             reasoning="Strong consensus among weather, contrail, and fuel agents.",
             confidence=0.91,
@@ -75,14 +157,3 @@ class ExplainabilityAgent(BaseAgent):
                 )
             ]
         )
-
-        state.agents.append(
-            AgentStatus(
-                agent_name=self.name,
-                status=AgentStatusEnum.COMPLETED,
-                confidence=0.91,
-                duration_ms=int((time.time() - start) * 1000),
-                summary="Recommendation synthesized: 91% confidence for FL370 avoidance."
-            )
-        )
-        return state

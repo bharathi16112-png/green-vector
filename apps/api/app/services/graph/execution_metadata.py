@@ -12,9 +12,10 @@ defined now (zero/null today) so Milestone 3 integration adds no schema migratio
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal, Optional, Any
 
 from pydantic import BaseModel
+from app.schemas.domain import LLMMetadata
 
 
 class NodeExecutionRecord(BaseModel):
@@ -33,9 +34,7 @@ class NodeExecutionRecord(BaseModel):
     error: Optional[str] = None
 
     # Gemini-ready fields — populated in Milestone 3 (LLM integration)
-    retry_count: int = 0
-    token_usage: Optional[int] = None       # Total tokens consumed by node
-    llm_latency_ms: Optional[int] = None    # LLM round-trip latency in milliseconds
+    llm_metadata: Optional[LLMMetadata] = None
 
 
 class GraphExecutionMetadata(BaseModel):

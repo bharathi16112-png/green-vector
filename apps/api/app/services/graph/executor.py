@@ -191,6 +191,7 @@ class GraphExecutor:
                     error=agent_status.summary
                     if agent_status.status == AgentStatusEnum.FAILED
                     else None,
+                    llm_metadata=agent_status.llm_metadata,
                 )
             )
 

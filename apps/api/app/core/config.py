@@ -56,7 +56,11 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
-
+    gemini_temperature: float = 0.0
+    gemini_top_p: float = 0.95
+    gemini_max_tokens: int = 2048
+    gemini_timeout: int = 30
+    
     model_config = {"env_file": "apps/api/.env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
