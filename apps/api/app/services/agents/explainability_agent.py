@@ -1,17 +1,33 @@
 import time
+from datetime import datetime
 from app.core.config import settings
-from .base import BaseAgent
-from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum, Explainability, ExplainabilityEvidence, AIRecommendation, RecommendationOption, RiskLevel
+from .base import BaseAgent, ErrorStrategy
+from app.schemas.domain import (
+    MissionState, AgentStatus, AgentStatusEnum,
+    Explainability, ExplainabilityEvidence,
+    AIRecommendation, RecommendationOption, RiskLevel
+)
 from app.schemas.agent_outputs import ExplainabilityOutput
 
 class ExplainabilityAgent(BaseAgent):
     name = "Explainability Engine"
+    version = "1.0.0"
+    description = "Synthesizes agent outputs into a human-readable reasoning chain, evidence list, and dispatcher recommendation."
+    error_strategy = ErrorStrategy.PARTIAL_COMPLETION
+
+    @property
+    def input_type(self) -> type:
+        return MissionState
+
+    @property
+    def output_type(self) -> type:
+        return ExplainabilityOutput
 
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
         if not settings.mock_mode:
-            raise NotImplementedError()
+            raise NotImplementedError("Real reasoning (Gemini) to be integrated in Module 07")
 
         output = ExplainabilityOutput(
             reasoning="Strong consensus among weather, contrail, and fuel agents.",
@@ -23,13 +39,23 @@ class ExplainabilityAgent(BaseAgent):
         state.explainability = Explainability(
             summary="Strong consensus among weather, contrail, and fuel agents. Altitude change is highly leveraged for climate benefit.",
             evidence=[
-                ExplainabilityEvidence(source="ECMWF Weather Data", impact="HIGH", finding="High confidence ISSR layer detected at FL390-FL410.", confidence=0.96),
-                ExplainabilityEvidence(source="Flight Dynamics", impact="MEDIUM", finding="Fuel penalty for FL370 is well within contingency limits (+1.8%).", confidence=0.89),
-                ExplainabilityEvidence(source="Eurocontrol", impact="HIGH", finding="NAT HLA airspace clears FL370 for this specific time window.", confidence=1.0)
+                ExplainabilityEvidence(
+                    source="ECMWF Weather Data", impact="HIGH",
+                    finding="High confidence ISSR layer detected at FL390-FL410.",
+                    confidence=0.96
+                ),
+                ExplainabilityEvidence(
+                    source="Flight Dynamics", impact="MEDIUM",
+                    finding="Fuel penalty for FL370 is well within contingency limits (+1.8%).",
+                    confidence=0.89
+                ),
+                ExplainabilityEvidence(
+                    source="Eurocontrol", impact="HIGH",
+                    finding="NAT HLA airspace clears FL370 for this specific time window.",
+                    confidence=1.0
+                )
             ]
         )
-
-        from datetime import datetime
 
         state.recommendation = AIRecommendation(
             recommended_option="Climate Optimized",

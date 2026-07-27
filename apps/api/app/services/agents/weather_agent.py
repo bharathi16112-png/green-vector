@@ -1,17 +1,28 @@
 import time
 from app.core.config import settings
-from .base import BaseAgent
+from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum
 from app.schemas.agent_outputs import WeatherOutput
 
 class WeatherAgent(BaseAgent):
     name = "Weather Intelligence"
+    version = "1.0.0"
+    description = "Analyses atmospheric conditions including ISSR layers, wind, turbulence, and temperature along the route."
+    error_strategy = ErrorStrategy.STOP_WORKFLOW
+
+    @property
+    def input_type(self) -> type:
+        return MissionState
+
+    @property
+    def output_type(self) -> type:
+        return WeatherOutput
 
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
         if not settings.mock_mode:
-            raise NotImplementedError()
+            raise NotImplementedError("Real weather provider (NOAA/ECMWF) to be integrated in Module 07")
 
         output = WeatherOutput(
             temperature=-42,

@@ -1,17 +1,28 @@
 import time
 from app.core.config import settings
-from .base import BaseAgent
+from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum, TradeOffMetrics, OperationalImpact, RiskLevel
 from app.schemas.agent_outputs import FuelOutput
 
 class FuelAgent(BaseAgent):
     name = "Fuel Trade-off"
+    version = "1.0.0"
+    description = "Calculates fuel delta, CO2e reduction, cost impact, and flight time change for the recommended altitude profile."
+    error_strategy = ErrorStrategy.STOP_WORKFLOW
+
+    @property
+    def input_type(self) -> type:
+        return MissionState
+
+    @property
+    def output_type(self) -> type:
+        return FuelOutput
 
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
         if not settings.mock_mode:
-            raise NotImplementedError()
+            raise NotImplementedError("Real fuel model (BADA/Piano-X) to be integrated in Module 07")
 
         output = FuelOutput(
             fuel_saved_kg=-720,
@@ -48,7 +59,7 @@ class FuelAgent(BaseAgent):
                 status=AgentStatusEnum.COMPLETED,
                 confidence=0.89,
                 duration_ms=int((time.time() - start) * 1000),
-                summary="Altitude reduction to FL370 results in +1.8% fuel burn. Net CO₂e avoided: 2,340 kg. Climate benefit ratio: 4.2x."
+                summary="Altitude reduction to FL370 results in +1.8% fuel burn. Net CO\u2082e avoided: 2,340 kg. Climate benefit ratio: 4.2x."
             )
         )
         return state

@@ -196,6 +196,12 @@ class AuditMetadata(BaseModel):
 # MissionState — The Locked Top-Level Contract
 # ---------------------------------------------------------------------------
 
+class ExecutionContext(BaseModel):
+    execution_id: str
+    correlation_id: str
+    workflow_version: str
+    start_time: datetime
+
 class GraphState(BaseModel):
     """
     Base state for all LangGraph nodes.
@@ -204,6 +210,7 @@ class GraphState(BaseModel):
     mission_id: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     mock_mode: bool = True
+    execution_context: Optional[ExecutionContext] = None
 
 class MissionState(GraphState):
     """
