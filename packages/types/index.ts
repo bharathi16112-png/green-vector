@@ -1,15 +1,35 @@
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-}
+/**
+ * Green Vector Mission Control — Shared TypeScript Interfaces
+ *
+ * LOCKED API CONTRACT (Module 03+)
+ * These interfaces mirror the Pydantic models in apps/api/app/schemas/domain.py.
+ * They are designed to be LangGraph-ready. In Module 05, only the backend
+ * orchestration implementation changes — not these interfaces.
+ */
 
-export interface Aircraft {
-  id: string;
-  tail_number: string;
-  model: string;
-}
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'UNKNOWN';
+
+export type MissionStatus =
+  | 'DRAFT'
+  | 'ANALYZING'
+  | 'PENDING_REVIEW'
+  | 'IN_PROGRESS'
+  | 'DISPATCHED'
+  | 'CLOSED';
+
+export type AgentStatusEnum = 'WAITING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export type DecisionEnum = 'APPROVE' | 'REJECT' | 'REQUEST_SCENARIO';
+
+export type ImpactLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+// ---------------------------------------------------------------------------
+// Core Mission Models (Operations Center List)
+// ---------------------------------------------------------------------------
 
 export interface Flight {
   id: string;
@@ -20,60 +40,160 @@ export interface Flight {
   arrival_time: string;
 }
 
-export interface Weather {
-  condition: string;
-  temperature: number;
-  wind_speed: number;
-}
-
-export interface Route {
+export interface Aircraft {
   id: string;
-  waypoints: string[];
+  tail_number: string;
+  model: string;
 }
 
 export interface ContrailAnalysis {
-  risk_level: string;
+  risk_level: RiskLevel;
   impact_score: number;
-}
-
-export interface Recommendation {
-  id: string;
-  action: string;
-  impact_score: number;
-}
-
-export interface Decision {
-  status: string;
-  reason?: string;
-  timestamp: string;
-}
-
-export interface Verification {
-  verified: boolean;
-  notes?: string;
 }
 
 export interface Mission {
   id: string;
-  status: string;
+  status: MissionStatus;
   priority: string;
   flight: Flight;
   aircraft?: Aircraft;
-  weather?: Weather;
   weatherSummary?: string;
-  route?: Route;
   contrail_analysis?: ContrailAnalysis;
   analysisStatus?: string;
-  recommendations: Recommendation[];
-  dispatcher_decision?: Decision;
-  captain_decision?: Decision;
-  verification?: Verification;
-  lastUpdated: string;
+  lastUpdated?: string;
 }
 
-export interface AgentResult {
-  id: string;
+// ---------------------------------------------------------------------------
+// LangGraph-Ready Detail Models (Mission Workspace)
+// ---------------------------------------------------------------------------
+
+export interface MissionOverview {
+  mission_id: string;
+  flight_number: string;
+  origin: string;
+  destination: string;
+  aircraft_model: string;
+  tail_number: string;
+  departure_time: string;
+  assigned_dispatcher: string;
+  status: MissionStatus;
+  contrail_risk: RiskLevel;
+  priority: string;
+}
+
+export interface RecommendationOption {
+  label: string;           // "Current Plan", "Alternative A", "Alternative B"
+  action: string;
+  altitude_ft: number;
+  fuel_delta_pct: number;  // % change vs current
+  co2e_reduction_kg: number;
+  contrail_risk: RiskLevel;
+  confidence: number;      // 0.0 to 1.0
+  notes: string;
+}
+
+export interface AIRecommendation {
+  recommended_option: string;
+  reasoning_summary: string;
+  options: RecommendationOption[];
+  confidence: number;
+  uncertainty: string;
+  generated_at: string;
+}
+
+export interface TradeOffMetrics {
+  current_altitude_ft: number;
+  recommended_altitude_ft: number;
+  current_fuel_kg: number;
+  recommended_fuel_kg: number;
+  fuel_delta_pct: number;
+  current_contrail_risk: RiskLevel;
+  recommended_contrail_risk: RiskLevel;
+  current_climate_impact: string;
+  recommended_climate_impact: string;
+  current_flight_time_min: number;
+  recommended_flight_time_min: number;
+}
+
+export interface ExplainabilityEvidence {
+  source: string;
+  finding: string;
+  confidence: number;
+  impact: ImpactLevel;
+}
+
+export interface Explainability {
+  summary: string;
+  evidence: ExplainabilityEvidence[];
+}
+
+export interface OperationalImpact {
+  fuel_increase_kg: number;
+  co2e_reduction_kg: number;
+  schedule_impact_min: number;
+  passenger_impact: string;
+  safety_assessment: string;
+}
+
+export interface AgentStatus {
   agent_name: string;
+  status: AgentStatusEnum;
+  started_at?: string;
+  finished_at?: string;
+  duration_ms?: number;
+  confidence?: number;
+  summary?: string;
+}
+
+export interface OrchestratorMetadata {
+  workflow_version: string;
+  execution_id: string;
+  total_execution_time_ms: number;
+  completed_at: string;
+  state: string;
+  mock_mode: boolean;
+}
+
+export interface AuditMetadata {
+  mission_id: string;
+  created_at: string;
+  last_updated: string;
+  decisions: Record<string, unknown>[];
+}
+
+// ---------------------------------------------------------------------------
+// MissionState — The Locked Top-Level Contract
+// ---------------------------------------------------------------------------
+
+export interface MissionState {
+  mission: MissionOverview;
+  recommendation: AIRecommendation;
+  tradeoff: TradeOffMetrics;
+  impact: OperationalImpact;
+  explainability: Explainability;
+  agents: AgentStatus[];
+  orchestrator: OrchestratorMetadata;
+  audit: AuditMetadata;
+  mock_mode: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Decision Models
+// ---------------------------------------------------------------------------
+
+export interface DispatcherDecision {
+  decision: DecisionEnum;
+  notes: string;
+  reviewer: string;
+  timestamp: string;
+  override_reason?: string;
+}
+
+export interface DecisionResponse {
+  mission_id: string;
+  decision: DecisionEnum;
   status: string;
-  data: Record<string, any>;
+  audit_id: string;
+  timestamp: string;
+  mock_mode: boolean;
 }

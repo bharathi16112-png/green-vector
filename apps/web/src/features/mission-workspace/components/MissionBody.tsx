@@ -1,0 +1,59 @@
+import type { MissionState } from '../../../../../../../packages/types';
+import { useMissionStore } from '../store/mission.store';
+import { OverviewTab } from './tabs/OverviewTab';
+import { RecommendationTab } from './tabs/RecommendationTab';
+import { ExecutionTab } from './tabs/ExecutionTab';
+import { AuditTab } from './tabs/AuditTab';
+
+const TABS = [
+  { id: 'overview' as const, label: 'Overview' },
+  { id: 'recommendation' as const, label: 'Recommendation' },
+  { id: 'execution' as const, label: 'Execution' },
+  { id: 'audit' as const, label: 'Audit' },
+];
+
+export function MissionBody({ state }: { state: MissionState }) {
+  const { activeTab, setActiveTab } = useMissionStore();
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Tab Bar */}
+      <div className="border-b border-border bg-card/50 px-6 flex gap-1 shrink-0">
+        {TABS.map(tab => (
+          <button
+            key={tab.id}
+            id={`tab-${tab.id}`}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px ${
+              activeTab === tab.id
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto p-6">
+        {activeTab === 'overview' && (
+          <OverviewTab mission={state.mission} impact={state.impact} />
+        )}
+        {activeTab === 'recommendation' && (
+          <RecommendationTab
+            recommendation={state.recommendation}
+            tradeoff={state.tradeoff}
+            explainability={state.explainability}
+          />
+        )}
+        {activeTab === 'execution' && (
+          <ExecutionTab agents={state.agents} orchestrator={state.orchestrator} />
+        )}
+        {activeTab === 'audit' && (
+          <AuditTab audit={state.audit} orchestrator={state.orchestrator} />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,17 +1,53 @@
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+"""
+Domain schemas for Green Vector Mission Control.
+
+ARCHITECTURE NOTE:
+These Pydantic models define the STABLE API CONTRACT between the frontend and backend.
+They are designed to be LangGraph-ready. In Module 05, the mock orchestration service
+will be replaced with a real LangGraph workflow, but these models will NOT change.
+
+The MissionState model is the single source of truth that maps 1:1 to future LangGraph State.
+"""
+
+from pydantic import BaseModel, Field
+from typing import Optional, Literal
 from datetime import datetime
+from enum import Enum
 
-class User(BaseModel):
-    id: str
-    email: str
-    name: str
-    role: str
 
-class Aircraft(BaseModel):
-    id: str
-    tail_number: str
-    model: str
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
+
+class RiskLevel(str, Enum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    UNKNOWN = "UNKNOWN"
+
+class MissionStatus(str, Enum):
+    DRAFT = "DRAFT"
+    ANALYZING = "ANALYZING"
+    PENDING_REVIEW = "PENDING_REVIEW"
+    IN_PROGRESS = "IN_PROGRESS"
+    DISPATCHED = "DISPATCHED"
+    CLOSED = "CLOSED"
+
+class AgentStatusEnum(str, Enum):
+    WAITING = "WAITING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+class DecisionEnum(str, Enum):
+    APPROVE = "APPROVE"
+    REJECT = "REJECT"
+    REQUEST_SCENARIO = "REQUEST_SCENARIO"
+
+
+# ---------------------------------------------------------------------------
+# Core Mission Models (also used in missions list endpoint)
+# ---------------------------------------------------------------------------
 
 class Flight(BaseModel):
     id: str
@@ -21,52 +57,195 @@ class Flight(BaseModel):
     departure_time: datetime
     arrival_time: datetime
 
-class Weather(BaseModel):
-    condition: str
-    temperature: float
-    wind_speed: float
-
-class Route(BaseModel):
+class Aircraft(BaseModel):
     id: str
-    waypoints: List[str]
+    tail_number: str
+    model: str
 
 class ContrailAnalysis(BaseModel):
-    risk_level: str
+    risk_level: RiskLevel
     impact_score: float
 
-class Recommendation(BaseModel):
-    id: str
-    action: str
-    impact_score: float
+class Route(BaseModel):
+    pass
 
-class Decision(BaseModel):
-    status: str
-    reason: Optional[str] = None
-    timestamp: datetime
-
-class Verification(BaseModel):
-    verified: bool
-    notes: Optional[str] = None
+class Weather(BaseModel):
+    pass
 
 class Mission(BaseModel):
     id: str
-    status: str
+    status: MissionStatus
     priority: str
     flight: Flight
     aircraft: Optional[Aircraft] = None
-    weather: Optional[Weather] = None
     weatherSummary: Optional[str] = None
-    route: Optional[Route] = None
     contrail_analysis: Optional[ContrailAnalysis] = None
     analysisStatus: Optional[str] = None
-    recommendations: List[Recommendation] = []
-    dispatcher_decision: Optional[Decision] = None
-    captain_decision: Optional[Decision] = None
-    verification: Optional[Verification] = None
-    lastUpdated: datetime
+    lastUpdated: Optional[datetime] = None
 
-class AgentResult(BaseModel):
-    id: str
+
+# ---------------------------------------------------------------------------
+# LangGraph-Ready Detail Models
+# ---------------------------------------------------------------------------
+
+class MissionOverview(BaseModel):
+    """Top-level mission context. Maps to LangGraph state['mission']."""
+    mission_id: str
+    flight_number: str
+    origin: str
+    destination: str
+    aircraft_model: str
+    tail_number: str
+    departure_time: datetime
+    assigned_dispatcher: str
+    status: MissionStatus
+    contrail_risk: RiskLevel
+    priority: str
+
+
+class RecommendationOption(BaseModel):
+    """A single plan option (current, alternative_a, alternative_b)."""
+    label: str  # "Current Plan", "Alternative A", "Alternative B"
+    action: str
+    altitude_ft: int
+    fuel_delta_pct: float  # % change vs current
+    co2e_reduction_kg: float
+    contrail_risk: RiskLevel
+    confidence: float  # 0.0 to 1.0
+    notes: str
+
+
+class AIRecommendation(BaseModel):
+    """AI-generated recommendation. Maps to LangGraph state['recommendation']."""
+    recommended_option: str  # label of selected RecommendationOption
+    reasoning_summary: str
+    options: list[RecommendationOption]
+    confidence: float
+    uncertainty: str
+    generated_at: datetime
+
+
+class TradeOffMetrics(BaseModel):
+    """Side-by-side comparison. Maps to LangGraph state['tradeoff']."""
+    current_altitude_ft: int
+    recommended_altitude_ft: int
+    current_fuel_kg: float
+    recommended_fuel_kg: float
+    fuel_delta_pct: float
+    current_contrail_risk: RiskLevel
+    recommended_contrail_risk: RiskLevel
+    current_climate_impact: str
+    recommended_climate_impact: str
+    current_flight_time_min: int
+    recommended_flight_time_min: int
+
+
+class ExplainabilityEvidence(BaseModel):
+    """Structured evidence piece. Maps to LangGraph state['explainability']['evidence'][i]."""
+    source: str       # "ISSR Forecast", "Weather Model", etc.
+    finding: str      # Human-readable finding
+    confidence: float # 0.0 to 1.0
+    impact: Literal["LOW", "MEDIUM", "HIGH"]
+
+
+class Explainability(BaseModel):
+    """Full explainability payload. Maps to LangGraph state['explainability']."""
+    summary: str
+    evidence: list[ExplainabilityEvidence]
+
+
+class OperationalImpact(BaseModel):
+    """Operational consequences. Maps to LangGraph state['impact']."""
+    fuel_increase_kg: float
+    co2e_reduction_kg: float
+    schedule_impact_min: int
+    passenger_impact: str   # "None", "Minor Delay", etc.
+    safety_assessment: str  # "No Impact", "Improved", etc.
+
+
+class AgentStatus(BaseModel):
+    """Single agent execution record. Designed to consume LangGraph node state directly."""
     agent_name: str
+    status: AgentStatusEnum
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    duration_ms: Optional[int] = None
+    confidence: Optional[float] = None  # 0.0 to 1.0
+    summary: Optional[str] = None
+
+
+class OrchestratorMetadata(BaseModel):
+    """Orchestrator execution context. mockMode: true until Module 05."""
+    workflow_version: str
+    execution_id: str
+    total_execution_time_ms: int
+    completed_at: datetime
+    state: str  # "COMPLETED", "PARTIAL", etc.
+    mock_mode: bool = True
+
+
+class AuditMetadata(BaseModel):
+    mission_id: str
+    created_at: datetime
+    last_updated: datetime
+    decisions: list[dict] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# MissionState — The Locked Top-Level Contract
+# ---------------------------------------------------------------------------
+
+class MissionState(BaseModel):
+    """
+    LOCKED API CONTRACT — Do NOT change this shape.
+
+    This model is the single top-level response for GET /api/v1/missions/{id}.
+    In Module 05, the mock orchestration will be replaced by a real LangGraph
+    workflow, but this model stays exactly the same.
+
+    LangGraph mapping:
+        mission      → state["mission"]
+        recommendation → state["recommendation"]
+        tradeoff     → state["tradeoff"]
+        impact       → state["impact"]
+        explainability → state["explainability"]
+        agents       → state["agents"]
+        orchestrator → state["orchestrator"]
+        audit        → state["audit"]
+        mock_mode    → True now, False after Module 05
+    """
+    mission: MissionOverview
+    recommendation: AIRecommendation
+    tradeoff: TradeOffMetrics
+    impact: OperationalImpact
+    explainability: Explainability
+    agents: list[AgentStatus]
+    orchestrator: OrchestratorMetadata
+    audit: AuditMetadata
+    mock_mode: bool = True
+
+
+# ---------------------------------------------------------------------------
+# Decision Models
+# ---------------------------------------------------------------------------
+
+class DispatcherDecision(BaseModel):
+    """
+    Dispatcher decision payload for POST /api/v1/missions/{id}/decision.
+    Becomes the audit trail record.
+    """
+    decision: DecisionEnum
+    notes: str = ""
+    reviewer: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    override_reason: Optional[str] = None
+
+
+class DecisionResponse(BaseModel):
+    """Response to a submitted dispatcher decision."""
+    mission_id: str
+    decision: DecisionEnum
     status: str
-    data: Dict[str, Any]
+    audit_id: str
+    timestamp: datetime
+    mock_mode: bool = True

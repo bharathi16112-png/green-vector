@@ -5,7 +5,8 @@ import { AIActivityPanel } from "./components/AIActivityPanel";
 
 export function OperationsWorkspace() {
   return (
-    <div className="space-y-6 flex flex-col h-full max-w-[1600px] mx-auto">
+    <div className="flex-1 overflow-y-auto p-6 min-h-0">
+    <div className="space-y-6 max-w-[1600px] mx-auto">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Operations Center Workspace</h1>
         <p className="text-muted-foreground">Monitor and manage active missions and network status.</p>
@@ -34,6 +35,7 @@ export function OperationsWorkspace() {
         </div>
 
       </div>
+    </div>
     </div>
   );
 }

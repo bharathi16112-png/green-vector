@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-d
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppShell } from "./components/layout/AppShell";
 import { OperationsWorkspace } from "./features/ops-center/OperationsWorkspace";
+import { MissionWorkspace } from "./features/mission-workspace/MissionWorkspace";
 
 const queryClient = new QueryClient();
 
@@ -14,6 +15,11 @@ function App() {
           <Route path="/ops" element={
             <AppShell>
               <OperationsWorkspace />
+            </AppShell>
+          } />
+          <Route path="/ops/missions/:missionId" element={
+            <AppShell>
+              <MissionWorkspace />
             </AppShell>
           } />
         </Routes>

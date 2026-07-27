@@ -1,0 +1,17 @@
+import { create } from 'zustand';
+
+interface MissionWorkspaceState {
+  selectedMissionId: string | null;
+  currentUser: string;
+  activeTab: 'overview' | 'recommendation' | 'execution' | 'audit';
+  setSelectedMissionId: (id: string | null) => void;
+  setActiveTab: (tab: MissionWorkspaceState['activeTab']) => void;
+}
+
+export const useMissionStore = create<MissionWorkspaceState>((set) => ({
+  selectedMissionId: null,
+  currentUser: 'J. Davies',
+  activeTab: 'overview',
+  setSelectedMissionId: (id) => set({ selectedMissionId: id }),
+  setActiveTab: (tab) => set({ activeTab: tab }),
+}));

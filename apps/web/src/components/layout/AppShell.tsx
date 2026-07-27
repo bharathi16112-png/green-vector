@@ -22,7 +22,7 @@ export function AppShell({ children }: AppShellProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex flex-col font-sans">
+    <div className="h-screen bg-background flex flex-col font-sans overflow-hidden">
       {/* Top Navigation */}
       <header className="h-16 border-b border-border bg-card flex items-center justify-between px-6 shrink-0">
         <div className="flex items-center gap-3">
@@ -50,12 +50,12 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden min-h-0">
         {/* Left Sidebar */}
         <aside className="w-64 border-r border-border bg-card/50 flex flex-col py-4 shrink-0 overflow-y-auto">
           <nav className="space-y-1 px-3">
             {navigation.map((item) => {
-              const isActive = location.pathname === item.href;
+              const isActive = location.pathname.startsWith(item.href) && item.href !== '#';
               const Icon = item.icon;
               return (
                 <Link
@@ -75,8 +75,8 @@ export function AppShell({ children }: AppShellProps) {
           </nav>
         </aside>
 
-        {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto p-6">
+        {/* Main Content Area — child pages control their own overflow/padding */}
+        <main className="flex-1 overflow-hidden flex flex-col min-h-0">
           {children}
         </main>
       </div>
