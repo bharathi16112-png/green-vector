@@ -3,7 +3,7 @@ import { create } from 'zustand';
 interface MissionWorkspaceState {
   selectedMissionId: string | null;
   currentUser: string;
-  activeTab: 'overview' | 'recommendation' | 'map' | 'timeline' | 'execution' | 'audit';
+  activeTab: 'overview' | 'recommendation' | 'map' | 'timeline' | 'replay' | 'execution' | 'audit';
   setSelectedMissionId: (id: string | null) => void;
   setActiveTab: (tab: MissionWorkspaceState['activeTab']) => void;
 }

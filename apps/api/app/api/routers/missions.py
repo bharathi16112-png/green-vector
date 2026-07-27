@@ -11,6 +11,8 @@ from app.services.orchestrators.mission_orchestrator import (
 from app.services.scenario_service import get_scenarios
 from app.schemas.responses.timeline import ExecutionTimelineResponse
 from app.services.timeline.timeline_service import get_mission_timeline
+from app.schemas.responses.replay import ReplayMissionResponse
+from app.services.replay.replay_service import get_mission_replay
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -123,3 +125,10 @@ async def get_mission_timeline_endpoint(mission_id: str):
     Returns the execution timeline representing the AI workflow steps.
     """
     return await get_mission_timeline(mission_id)
+
+@router.get("/{mission_id}/replay", response_model=ReplayMissionResponse)
+async def get_mission_replay_endpoint(mission_id: str):
+    """
+    Returns the replay frames for a completed mission workflow.
+    """
+    return await get_mission_replay(mission_id)
