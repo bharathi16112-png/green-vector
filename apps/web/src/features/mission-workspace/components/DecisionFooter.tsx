@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MissionState, DecisionEnum } from '../../../../../../../packages/types';
+import type { MissionState, DecisionEnum } from '../../../../../../packages/types';
 import { useSubmitDecision } from '../services/mission.service';
 import { useMissionStore } from '../store/mission.store';
 import { CheckCircle, XCircle, RefreshCw, ChevronUp, ChevronDown } from 'lucide-react';

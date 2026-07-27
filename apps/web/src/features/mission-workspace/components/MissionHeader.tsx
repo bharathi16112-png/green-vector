@@ -1,4 +1,4 @@
-import type { MissionOverview } from '../../../../../../../packages/types';
+import type { MissionOverview } from '../../../../../../packages/types';
 import { Plane, ArrowRight, AlertTriangle, Clock, Shield, User } from 'lucide-react';
 
 const RISK_COLORS: Record<string, string> = {

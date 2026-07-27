@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Search, Filter, AlertTriangle, ArrowRight, Plane, Clock, ExternalLink } from "lucide-react";
-import type { Mission } from "../../../../../packages/types";
+import type { Mission } from '../../../../../../packages/types';
 
 const STATUS_STYLES: Record<string, string> = {
   PENDING_REVIEW: 'bg-primary/10 text-primary border-primary/20',

@@ -38,7 +38,7 @@ export function AuditTab({ audit, orchestrator }: {
           </div>
         ) : (
           <div className="space-y-2">
-            {audit.decisions.map((dec, i) => (
+            {audit.decisions.map((dec: any, i: number) => (
               <div key={i} className="flex items-center gap-3 p-3 bg-background border border-border rounded">
                 <FileText className="h-4 w-4 text-muted-foreground" />
                 <pre className="text-xs font-mono text-muted-foreground">{JSON.stringify(dec, null, 2)}</pre>

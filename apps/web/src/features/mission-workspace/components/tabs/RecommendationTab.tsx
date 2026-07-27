@@ -111,7 +111,7 @@ export function RecommendationTab({
       <div>
         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">Plan Options</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {recommendation.options.map(option => (
+          {recommendation.options.map((option: any) => (
             <OptionCard
               key={option.label}
               option={option}
@@ -151,7 +151,7 @@ export function RecommendationTab({
         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-2">Explainability</h3>
         <p className="text-sm text-muted-foreground mb-4">{explainability.summary}</p>
         <div className="space-y-3">
-          {explainability.evidence.map((ev, i) => (
+          {explainability.evidence.map((ev: any, i: number) => (
             <div key={i} className="flex items-start gap-4 p-3 bg-background rounded border border-border/60">
               <div className="flex items-center gap-2 shrink-0">
                 <CheckCircle className="h-4 w-4 text-primary" />

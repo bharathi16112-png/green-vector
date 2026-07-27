@@ -249,3 +249,103 @@ class DecisionResponse(BaseModel):
     audit_id: str
     timestamp: datetime
     mock_mode: bool = True
+
+
+# ---------------------------------------------------------------------------
+# Module 04 — Scenario & Contrail Intelligence Schemas
+# ---------------------------------------------------------------------------
+
+class ScenarioBadge(str, Enum):
+    CURRENT = "CURRENT"
+    RECOMMENDED = "RECOMMENDED"
+    ALTERNATIVE = "ALTERNATIVE"
+
+
+class RouteWaypoint(BaseModel):
+    """
+    A single waypoint on a flight route.
+    timestamp_min enables future aircraft animation and Mission Replay (Module 08).
+    """
+    latitude: float
+    longitude: float
+    altitude_ft: int
+    timestamp_min: int   # Minutes from departure
+
+
+class ISSRPolygon(BaseModel):
+    """
+    Ice Supersaturated Region polygon for map overlay.
+    tooltip_* fields drive the MapLibre hover popup.
+    """
+    coordinates: list[RouteWaypoint]
+    risk_level: RiskLevel
+    rhi_pct: float            # Relative Humidity over Ice %
+    probability_pct: float    # Contrail formation probability %
+    forecast_duration_min: int
+    confidence: float
+    tooltip_title: str
+    tooltip_description: str
+
+
+class ScenarioMetrics(BaseModel):
+    """
+    Quantitative metrics for a single route scenario.
+    Includes human factors fields for Module 06+ analysis.
+    """
+    fuel_delta_pct: float
+    fuel_delta_kg: float
+    co2e_reduction_kg: float
+    contrail_reduction_pct: float
+    schedule_impact_min: int
+    climate_benefit_ratio: float
+    climate_benefit_score: int      # 0–100 composite score
+    # Human factors
+    dispatcher_impact: str          # "None" | "Low" | "Medium" | "High"
+    pilot_workload: str             # "Standard" | "Increased" | "Significant"
+    operational_confidence: float   # 0.0 to 1.0
+
+
+class RecommendationSummary(BaseModel):
+    """Rich structured recommendation narrative."""
+    headline: str
+    why: str
+    trade_offs: str
+    operational_notes: str
+
+
+class RouteScenario(BaseModel):
+    """
+    A complete route scenario with geometry, metrics, and narrative.
+    label uses operational intent terminology, not alphabetic identifiers.
+    """
+    id: str                         # "current" | "fuel_optimized" | "climate_optimized"
+    label: str                      # "Current Plan" | "Fuel Optimized" | "Climate Optimized"
+    badge: ScenarioBadge
+    action: str
+    waypoints: list[RouteWaypoint]
+    metrics: ScenarioMetrics
+    altitude_profile: list[dict]    # [{segment, altitude_ft, distance_nm}]
+    recommendation_summary: RecommendationSummary
+    is_recommended: bool
+
+
+class ScenariosResponse(BaseModel):
+    """
+    LOCKED API CONTRACT — Module 04+.
+
+    Top-level response for GET /api/v1/missions/{id}/scenarios.
+    In Module 06, scenario generation will be performed by a LangGraph
+    Scenario Generator node. This model will NOT change.
+
+    LangGraph mapping:
+        scenarios      → state["scenarios"]
+        issr_polygon   → state["weather"]["issr"]
+        generated_by   → state["orchestrator"]["node"]
+    """
+    mission_id: str
+    scenarios: list[RouteScenario]
+    issr_polygon: ISSRPolygon
+    generated_by: str              # "mock_service" → "langgraph_scenario_node"
+    workflow_version: str
+    generated_at: datetime
+    mock_mode: bool = True

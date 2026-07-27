@@ -3,11 +3,12 @@ from typing import List
 from datetime import datetime, timedelta
 from app.schemas.domain import (
     Mission, Flight, Aircraft, ContrailAnalysis, RiskLevel, MissionStatus,
-    MissionState, DispatcherDecision, DecisionResponse
+    MissionState, DispatcherDecision, DecisionResponse, ScenariosResponse
 )
 from app.services.orchestrators.mission_orchestrator import (
     run_mission_orchestration, submit_dispatcher_decision
 )
+from app.services.scenario_service import get_scenarios
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -104,3 +105,12 @@ async def submit_decision(mission_id: str, decision: DispatcherDecision):
     The DispatcherDecision model forms the permanent audit trail record.
     """
     return await submit_dispatcher_decision(mission_id, decision)
+
+
+@router.get("/{mission_id}/scenarios", response_model=ScenariosResponse)
+async def get_mission_scenarios(mission_id: str):
+    """
+    Returns three route scenarios with ISSR geometry, metrics, and narrative.
+    In Module 06, this will invoke the LangGraph Scenario Generator node.
+    """
+    return await get_scenarios(mission_id)

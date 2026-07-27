@@ -197,3 +197,87 @@ export interface DecisionResponse {
   timestamp: string;
   mock_mode: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Module 04 — Scenario & Contrail Intelligence Types
+// ---------------------------------------------------------------------------
+
+export type ScenarioBadge = 'CURRENT' | 'RECOMMENDED' | 'ALTERNATIVE';
+
+export interface RouteWaypoint {
+  latitude: number;
+  longitude: number;
+  altitude_ft: number;
+  timestamp_min: number; // Replay-ready: minutes from departure
+}
+
+export interface ISSRPolygon {
+  coordinates: RouteWaypoint[];
+  risk_level: RiskLevel;
+  rhi_pct: number;
+  probability_pct: number;
+  forecast_duration_min: number;
+  confidence: number;
+  tooltip_title: string;
+  tooltip_description: string;
+}
+
+export interface ScenarioMetrics {
+  fuel_delta_pct: number;
+  fuel_delta_kg: number;
+  co2e_reduction_kg: number;
+  contrail_reduction_pct: number;
+  schedule_impact_min: number;
+  climate_benefit_ratio: number;
+  climate_benefit_score: number; // 0-100
+  // Human factors
+  dispatcher_impact: string;
+  pilot_workload: string;
+  operational_confidence: number;
+}
+
+export interface RecommendationSummary {
+  headline: string;
+  why: string;
+  trade_offs: string;
+  operational_notes: string;
+}
+
+export interface AltitudeProfilePoint {
+  segment: string;
+  altitude_ft: number;
+  distance_nm: number;
+}
+
+export interface RouteScenario {
+  id: string;
+  label: string;
+  badge: ScenarioBadge;
+  action: string;
+  waypoints: RouteWaypoint[];
+  metrics: ScenarioMetrics;
+  altitude_profile: AltitudeProfilePoint[];
+  recommendation_summary: RecommendationSummary;
+  is_recommended: boolean;
+}
+
+export interface ScenariosResponse {
+  mission_id: string;
+  scenarios: RouteScenario[];
+  issr_polygon: ISSRPolygon;
+  generated_by: string;
+  workflow_version: string;
+  generated_at: string;
+  mock_mode: boolean;
+}
+
+// Zustand store shape (exported for reuse in Replay/Analytics)
+export interface ScenarioStoreState {
+  selectedScenarioId: string;
+  comparisonScenarioId: string;
+  mapViewport: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+  };
+}

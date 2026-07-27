@@ -1,5 +1,5 @@
 import type { MissionOverview, OperationalImpact } from '../../../../../../../packages/types';
-import { Fuel, Leaf, Clock, Users, Shield, Plane, ArrowRight } from 'lucide-react';
+import { Fuel, Leaf, Clock, Users, Shield } from 'lucide-react';
 
 function InfoRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
