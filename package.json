@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "pnpm -r run dev",
-    "build": "pnpm -r run build",
-    "lint": "pnpm -r run lint"
+    "dev:web": "pnpm -C apps/web dev",
+    "dev:api": "cd apps/api && uv run uvicorn app.main:app --reload --port 8000",
+    "dev": "pnpm dev:web & pnpm dev:api",
+    "lint": "pnpm -C apps/web lint && cd apps/api && uv run ruff check .",
+    "format": "cd apps/api && uv run black . && uv run isort ."
   },
   "devDependencies": {
     "typescript": "^5.7.0"

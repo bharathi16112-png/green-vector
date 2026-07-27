@@ -5,6 +5,12 @@ export interface User {
   role: string;
 }
 
+export interface Aircraft {
+  id: string;
+  tail_number: string;
+  model: string;
+}
+
 export interface Flight {
   id: string;
   flight_number: string;
@@ -12,21 +18,53 @@ export interface Flight {
   destination: string;
   departure_time: string;
   arrival_time: string;
-  status: string;
 }
 
-export interface Scenario {
+export interface Weather {
+  condition: string;
+  temperature: number;
+  wind_speed: number;
+}
+
+export interface Route {
   id: string;
-  name: string;
-  description?: string;
-  parameters: Record<string, any>;
+  waypoints: string[];
+}
+
+export interface ContrailAnalysis {
+  risk_level: string;
+  impact_score: number;
 }
 
 export interface Recommendation {
   id: string;
-  scenario_id: string;
   action: string;
   impact_score: number;
+}
+
+export interface Decision {
+  status: string;
+  reason?: string;
+  timestamp: string;
+}
+
+export interface Verification {
+  verified: boolean;
+  notes?: string;
+}
+
+export interface Mission {
+  id: string;
+  status: string;
+  flight: Flight;
+  aircraft?: Aircraft;
+  weather?: Weather;
+  route?: Route;
+  contrail_analysis?: ContrailAnalysis;
+  recommendations: Recommendation[];
+  dispatcher_decision?: Decision;
+  captain_decision?: Decision;
+  verification?: Verification;
 }
 
 export interface AgentResult {
@@ -34,11 +72,4 @@ export interface AgentResult {
   agent_name: string;
   status: string;
   data: Record<string, any>;
-}
-
-export interface Mission {
-  id: string;
-  flight_id: string;
-  status: string;
-  scenarios: Scenario[];
 }

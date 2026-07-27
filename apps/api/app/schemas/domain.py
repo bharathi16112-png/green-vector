@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 class User(BaseModel):
@@ -8,6 +8,11 @@ class User(BaseModel):
     name: str
     role: str
 
+class Aircraft(BaseModel):
+    id: str
+    tail_number: str
+    model: str
+
 class Flight(BaseModel):
     id: str
     flight_number: str
@@ -15,28 +20,49 @@ class Flight(BaseModel):
     destination: str
     departure_time: datetime
     arrival_time: datetime
-    status: str
 
-class Scenario(BaseModel):
+class Weather(BaseModel):
+    condition: str
+    temperature: float
+    wind_speed: float
+
+class Route(BaseModel):
     id: str
-    name: str
-    description: Optional[str] = None
-    parameters: dict
+    waypoints: List[str]
+
+class ContrailAnalysis(BaseModel):
+    risk_level: str
+    impact_score: float
 
 class Recommendation(BaseModel):
     id: str
-    scenario_id: str
     action: str
     impact_score: float
+
+class Decision(BaseModel):
+    status: str
+    reason: Optional[str] = None
+    timestamp: datetime
+
+class Verification(BaseModel):
+    verified: bool
+    notes: Optional[str] = None
+
+class Mission(BaseModel):
+    id: str
+    status: str
+    flight: Flight
+    aircraft: Optional[Aircraft] = None
+    weather: Optional[Weather] = None
+    route: Optional[Route] = None
+    contrail_analysis: Optional[ContrailAnalysis] = None
+    recommendations: List[Recommendation] = []
+    dispatcher_decision: Optional[Decision] = None
+    captain_decision: Optional[Decision] = None
+    verification: Optional[Verification] = None
 
 class AgentResult(BaseModel):
     id: str
     agent_name: str
     status: str
-    data: dict
-
-class Mission(BaseModel):
-    id: str
-    flight_id: str
-    status: str
-    scenarios: List[Scenario] = []
+    data: Dict[str, Any]
