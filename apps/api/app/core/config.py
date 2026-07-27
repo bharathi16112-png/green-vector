@@ -23,6 +23,20 @@ class Settings(BaseSettings):
     False → Use real LangGraph workflow (Module 05+).
     """
 
+    workflow_version: str = "2.0.0-langgraph"
+    """
+    Semantic version of the active LangGraph workflow.
+    Bumped whenever the graph topology or node contracts change.
+    Surfaced in OrchestratorMetadata and audit logs.
+    """
+
+    execution_id_prefix: str = "GV-MSN"
+    """
+    Prefix applied to all graph execution IDs.
+    Format: {prefix}-{7-char hex}.  Example: GV-MSN-7C2FD91.
+    Override per environment for traceability (e.g. GV-STG, GV-PRD).
+    """
+
     # -------------------------------------------------------------------------
     # API
     # -------------------------------------------------------------------------

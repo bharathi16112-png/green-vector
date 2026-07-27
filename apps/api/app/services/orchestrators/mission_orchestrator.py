@@ -5,45 +5,46 @@ ARCHITECTURE NOTE:
 This service is the ONLY place that knows about mock vs. real orchestration.
 All callers (API routes) interact with `run_mission_orchestration(mission_id)`.
 
-In Module 05, to activate LangGraph:
-    1. Set MOCK_MODE=false in environment
-    2. Implement `_langgraph_execute(mission_id)` below
-    3. Nothing else changes — not the API, not the frontend.
+Routing:
+    MOCK_MODE=true  → _mock_execute()       Sequential mock pipeline (unchanged)
+    MOCK_MODE=false → _langgraph_execute()  Real LangGraph workflow via GraphExecutor
+
+To activate LangGraph:
+    1. Set MOCK_MODE=false in apps/api/.env
+    2. Nothing else changes — not the API, not the frontend, not the schema.
 """
 
 import uuid
 import time
 from datetime import datetime, timedelta
+
 from app.core.config import settings
 from app.schemas.domain import (
     MissionState, MissionOverview, OrchestratorMetadata, AuditMetadata,
-    RiskLevel, MissionStatus, DispatcherDecision, DecisionResponse
+    RiskLevel, MissionStatus, DispatcherDecision, DecisionResponse,
+    ExecutionContext,
 )
-from app.services.agents.weather_agent import WeatherAgent
-from app.services.agents.contrail_agent import ContrailAgent
-from app.services.agents.fuel_agent import FuelAgent
-from app.services.agents.safety_agent import SafetyAgent
-from app.services.agents.explainability_agent import ExplainabilityAgent
+from app.services.agents.registry import AgentRegistry
 
 
 # ---------------------------------------------------------------------------
-# Public Interface
+# Public Interface  (unchanged — API routes call only these two functions)
 # ---------------------------------------------------------------------------
 
 async def run_mission_orchestration(mission_id: str) -> MissionState:
     """
     Entry point for mission orchestration.
-    Routes to mock or real LangGraph based on MOCK_MODE.
+    Routes to mock or real LangGraph based on MOCK_MODE setting.
     """
     if settings.mock_mode:
         return await _mock_execute(mission_id)
     else:
-        return await _langgraph_execute(mission_id)  # Module 06
+        return await _langgraph_execute(mission_id)
 
 
 async def submit_dispatcher_decision(
     mission_id: str,
-    decision: DispatcherDecision
+    decision: DispatcherDecision,
 ) -> DecisionResponse:
     """Process and store a dispatcher decision."""
     return DecisionResponse(
@@ -51,25 +52,33 @@ async def submit_dispatcher_decision(
         decision=decision.decision,
         status="RECORDED",
         audit_id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
-        timestamp=datetime.utcnow()
+        timestamp=datetime.utcnow(),
     )
 
 
 # ---------------------------------------------------------------------------
-# Mock Orchestration (Module 05)
+# Shared State Builder
+# Factored out to eliminate duplication between mock and LangGraph paths.
 # ---------------------------------------------------------------------------
 
-async def _mock_execute(mission_id: str) -> MissionState:
+def _build_initial_state(mission_id: str) -> MissionState:
     """
-    Executes a sequential mock pipeline of strongly-typed agents.
-    Each agent populates a specific part of the MissionState context and API contract.
+    Constructs the initial MissionState scaffold shared by both execution paths.
+    Populates mission context and audit metadata with mock data (real DB in Module 07).
     """
-    start = time.time()
     now = datetime.utcnow()
+    execution_id = uuid.uuid4().hex
 
-    # Base state initialized before agents
-    state = MissionState(
+    execution_context = ExecutionContext(
+        execution_id=execution_id,
+        correlation_id=f"corr-{execution_id[:8]}",
+        workflow_version=settings.workflow_version,
+        start_time=now,
+    )
+
+    return MissionState(
         mission_id=mission_id,
+        execution_context=execution_context,
         mission=MissionOverview(
             mission_id=mission_id,
             flight_number="BA117",
@@ -87,38 +96,75 @@ async def _mock_execute(mission_id: str) -> MissionState:
             mission_id=mission_id,
             created_at=now,
             last_updated=now,
-            decisions=[]
-        )
+            decisions=[],
+        ),
     )
 
-    pipeline = [
-        WeatherAgent(),
-        ContrailAgent(),
-        FuelAgent(),
-        SafetyAgent(),
-        ExplainabilityAgent()
-    ]
+
+# ---------------------------------------------------------------------------
+# Mock Orchestration  (MOCK_MODE=true — unchanged behaviour)
+# ---------------------------------------------------------------------------
+
+async def _mock_execute(mission_id: str) -> MissionState:
+    """
+    Executes a sequential mock pipeline of strongly-typed agents.
+    Each agent populates a specific part of the MissionState context.
+    """
+    start = time.time()
+    state = _build_initial_state(mission_id)
+
+    pipeline = AgentRegistry.get_mission_pipeline()
 
     for agent in pipeline:
-        state = await agent.execute(state)
+        try:
+            state = await agent.execute(state)
+        except Exception as e:
+            from app.services.agents.base import ErrorStrategy
+            if agent.error_strategy == ErrorStrategy.STOP_WORKFLOW:
+                print(f"Agent {agent.name} failed. Stopping workflow.")
+                raise
+            else:
+                print(
+                    f"Agent {agent.name} failed. "
+                    f"Strategy: {agent.error_strategy}. Continuing."
+                )
 
     state.orchestrator = OrchestratorMetadata(
-        workflow_version="1.1.0-agentic",
+        workflow_version=settings.workflow_version,
         execution_id=uuid.uuid4().hex,
         total_execution_time_ms=int((time.time() - start) * 1000),
         completed_at=datetime.utcnow(),
-        state="COMPLETED"
+        state="COMPLETED",
+        mock_mode=True,
     )
 
     return state
 
 
 # ---------------------------------------------------------------------------
-# Future LangGraph Orchestration (Module 06)
+# LangGraph Orchestration  (MOCK_MODE=false)
 # ---------------------------------------------------------------------------
 
 async def _langgraph_execute(mission_id: str) -> MissionState:
     """
-    Future integration point for LangGraph workflow execution.
+    Executes the mission workflow via LangGraph StateGraph + GraphExecutor.
+
+    Responsibilities delegated:
+        - Graph topology      → app.services.graph.builder
+        - Node functions      → app.services.graph.nodes
+        - Execution metadata  → app.services.graph.executor.GraphExecutor
+        - Timing telemetry    → app.services.graph.execution_metadata
+
+    This function owns only: state initialisation and GraphExecutor wiring.
     """
-    raise NotImplementedError("LangGraph orchestration will be implemented in Module 06")
+    from app.services.graph.builder import get_graph
+    from app.services.graph.executor import GraphExecutor
+
+    initial_state = _build_initial_state(mission_id)
+
+    executor = GraphExecutor(
+        graph=get_graph(),
+        workflow_version=settings.workflow_version,
+    )
+
+    return await executor.execute(initial_state)

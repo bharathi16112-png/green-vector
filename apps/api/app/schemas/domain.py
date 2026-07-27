@@ -181,7 +181,7 @@ class OrchestratorMetadata(BaseModel):
     execution_id: str
     total_execution_time_ms: int
     completed_at: datetime
-    state: str  # "COMPLETED", "PARTIAL", etc.
+    state: str  # "COMPLETED", "PARTIAL", "FAILED"
     mock_mode: bool = True
 
 
@@ -202,15 +202,21 @@ class ExecutionContext(BaseModel):
     workflow_version: str
     start_time: datetime
 
+
 class GraphState(BaseModel):
     """
     Base state for all LangGraph nodes.
     Ensures every node receives standard routing/identification metadata.
+
+    state_version enables safe schema migration. Increment when field shapes change.
+    Consumers can gate behaviour on this version without breaking existing contracts.
     """
     mission_id: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     mock_mode: bool = True
     execution_context: Optional[ExecutionContext] = None
+    state_version: str = "1.0"
+
 
 class MissionState(GraphState):
     """
@@ -221,15 +227,15 @@ class MissionState(GraphState):
     workflow, but this model stays exactly the same.
 
     LangGraph mapping:
-        mission      → state["mission"]
+        mission        → state["mission"]
         recommendation → state["recommendation"]
-        tradeoff     → state["tradeoff"]
-        impact       → state["impact"]
+        tradeoff       → state["tradeoff"]
+        impact         → state["impact"]
         explainability → state["explainability"]
-        agents       → state["agents"]
-        orchestrator → state["orchestrator"]
-        audit        → state["audit"]
-        mock_mode    → True now, False after Module 05
+        agents         → state["agents"]
+        orchestrator   → state["orchestrator"]
+        audit          → state["audit"]
+        mock_mode      → True now, False after Module 05
     """
     context: AgentContext = Field(default_factory=AgentContext)
     mission: Optional[MissionOverview] = None
@@ -316,7 +322,7 @@ class ScenarioMetrics(BaseModel):
     contrail_reduction_pct: float
     schedule_impact_min: int
     climate_benefit_ratio: float
-    climate_benefit_score: int      # 0–100 composite score
+    climate_benefit_score: int      # 0-100 composite score
     # Human factors
     dispatcher_impact: str          # "None" | "Low" | "Medium" | "High"
     pilot_workload: str             # "Standard" | "Increased" | "Significant"

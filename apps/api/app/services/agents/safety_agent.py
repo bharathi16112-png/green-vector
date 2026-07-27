@@ -1,5 +1,4 @@
 import time
-from app.core.config import settings
 from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum
 from app.schemas.agent_outputs import SafetyOutput
@@ -21,7 +20,7 @@ class SafetyAgent(BaseAgent):
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
-        if not settings.mock_mode:
+        if not state.mock_mode:
             raise NotImplementedError("Real safety validation (Eurocontrol SWIM) to be integrated in Module 07")
 
         output = SafetyOutput(

@@ -1,6 +1,5 @@
 import time
 from datetime import datetime
-from app.core.config import settings
 from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import (
     MissionState, AgentStatus, AgentStatusEnum,
@@ -26,7 +25,7 @@ class ExplainabilityAgent(BaseAgent):
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
-        if not settings.mock_mode:
+        if not state.mock_mode:
             raise NotImplementedError("Real reasoning (Gemini) to be integrated in Module 07")
 
         output = ExplainabilityOutput(

@@ -1,5 +1,4 @@
 import time
-from app.core.config import settings
 from .base import BaseAgent, ErrorStrategy
 from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum, TradeOffMetrics, OperationalImpact, RiskLevel
 from app.schemas.agent_outputs import FuelOutput
@@ -21,7 +20,7 @@ class FuelAgent(BaseAgent):
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
 
-        if not settings.mock_mode:
+        if not state.mock_mode:
             raise NotImplementedError("Real fuel model (BADA/Piano-X) to be integrated in Module 07")
 
         output = FuelOutput(
