@@ -5,9 +5,8 @@ from app.schemas.domain import (
     Mission, Flight, Aircraft, ContrailAnalysis, RiskLevel, MissionStatus,
     MissionState, DispatcherDecision, DecisionResponse, ScenariosResponse
 )
-from app.services.orchestrators.mission_orchestrator import (
-    run_mission_orchestration, submit_dispatcher_decision
-)
+from app.services.orchestrators.mission_orchestrator import submit_dispatcher_decision
+from app.services.mission_provider import mission_provider
 from app.services.scenario_service import get_scenarios
 from app.schemas.responses.timeline import ExecutionTimelineResponse
 from app.services.timeline.timeline_service import get_mission_timeline
@@ -98,10 +97,11 @@ async def get_missions():
 async def get_mission(mission_id: str):
     """
     Returns the full MissionState for a given mission.
-    This is the primary endpoint for the Mission Workspace.
-    In Module 05, this will invoke the real LangGraph workflow.
+    This is the primary entry point for the Mission Workspace.
+    All sub-endpoints (decision-summary, timeline, replay) share the same
+    MissionState via MissionProvider without re-running orchestration.
     """
-    return await run_mission_orchestration(mission_id)
+    return await mission_provider.get_state(mission_id)
 
 
 @router.post("/{mission_id}/decision", response_model=DecisionResponse)

@@ -1,24 +1,21 @@
 import uuid
-from typing import List
-from app.schemas.domain import MissionState, AgentStatusEnum, AgentStatus
-from app.schemas.responses.timeline import (
-    TimelineEvent, TimelineEventType, TimelineEventMetadata
-)
+from app.schemas.domain import MissionState, AgentStatusEnum
+from app.schemas.responses.timeline import TimelineEvent, TimelineEventType, TimelineEventMetadata
 
-def map_state_to_timeline(state: MissionState) -> List[TimelineEvent]:
+def map_state_to_timeline(state: MissionState) -> list[TimelineEvent]:
     """
     Timeline events are append-only.
     Existing events must never be edited.
     Future Replay and Audit depend on immutable ordering.
     """
-    events: List[TimelineEvent] = []
+    events: list[TimelineEvent] = []
     seq = 1
 
     # 1. Mission Created
     events.append(TimelineEvent(
         id=f"evt-{uuid.uuid4().hex[:8]}",
         sequence=seq,
-        timestamp=state.mission.lastUpdated if state.mission else state.orchestrator.started_at,
+        timestamp=state.audit.last_updated if state.audit else state.execution_context.start_time,
         event_type=TimelineEventType.MISSION_CREATED,
         title="Mission Created",
         summary=f"Mission {state.mission.flight_number if state.mission else 'Unknown'} initialized.",
@@ -59,18 +56,19 @@ def map_state_to_timeline(state: MissionState) -> List[TimelineEvent]:
         seq += 1
 
     # 3. Dispatcher Decision (if any)
-    if state.decision:
+    if state.audit and state.audit.decisions:
+        latest_decision = state.audit.decisions[-1]
         events.append(TimelineEvent(
             id=f"evt-{uuid.uuid4().hex[:8]}",
             sequence=seq,
-            timestamp=state.decision.timestamp,
+            timestamp=latest_decision.timestamp,
             event_type=TimelineEventType.DISPATCHER_DECISION,
             title="Dispatcher Decision",
-            summary=f"Action: {state.decision.action}",
+            summary=f"Action: {latest_decision.action}",
             status=AgentStatusEnum.COMPLETED,
             metadata=TimelineEventMetadata(
-                decision_action=state.decision.action,
-                reasoning=state.decision.reasoning
+                decision_action=latest_decision.action,
+                reasoning=latest_decision.reasoning
             )
         ))
         seq += 1

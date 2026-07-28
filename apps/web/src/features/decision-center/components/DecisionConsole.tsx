@@ -1,6 +1,7 @@
+import type { DispatcherActionDTO } from '../services/decision.service';
 import { useDecisionStore } from '../store/decision.store';
 
-export function DecisionConsole({ actions }: { actions: any[] }) {
+export function DecisionConsole({ actions }: { actions: DispatcherActionDTO[] }) {
   const { notes, setNotes, selectedAction, setSelectedAction, submitDecision, isSubmitting, confirmationVisible } = useDecisionStore();
 
   return (

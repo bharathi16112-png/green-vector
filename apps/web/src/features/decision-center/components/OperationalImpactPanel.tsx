@@ -1,4 +1,6 @@
-export function OperationalImpactPanel({ impact }: { impact: any }) {
+import type { OperationalImpactDTO } from '../services/decision.service';
+
+export function OperationalImpactPanel({ impact }: { impact: OperationalImpactDTO }) {
   if (!impact) return null;
   return (
     <div className="bg-card border border-border rounded text-card-foreground p-4">

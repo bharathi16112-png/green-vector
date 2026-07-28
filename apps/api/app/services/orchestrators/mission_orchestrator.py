@@ -16,6 +16,7 @@ To activate LangGraph:
 
 import uuid
 import time
+import logging
 from datetime import datetime, timedelta
 
 from app.core.config import settings
@@ -25,6 +26,8 @@ from app.schemas.domain import (
     ExecutionContext,
 )
 from app.services.agents.registry import AgentRegistry
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -121,12 +124,17 @@ async def _mock_execute(mission_id: str) -> MissionState:
         except Exception as e:
             from app.services.agents.base import ErrorStrategy
             if agent.error_strategy == ErrorStrategy.STOP_WORKFLOW:
-                print(f"Agent {agent.name} failed. Stopping workflow.")
+                logger.error(
+                    "Agent failed. Stopping workflow.",
+                    extra={"agent": agent.name, "mission_id": state.mission_id},
+                    exc_info=True,
+                )
                 raise
             else:
-                print(
-                    f"Agent {agent.name} failed. "
-                    f"Strategy: {agent.error_strategy}. Continuing."
+                logger.warning(
+                    "Agent failed. Strategy: %s. Continuing.",
+                    agent.error_strategy,
+                    extra={"agent": agent.name, "mission_id": state.mission_id},
                 )
 
     state.orchestrator = OrchestratorMetadata(

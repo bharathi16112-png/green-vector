@@ -1,4 +1,6 @@
-export function RecommendationSnapshot({ recommendation }: { recommendation: any }) {
+import type { RecommendationSummaryDTO } from '../services/decision.service';
+
+export function RecommendationSnapshot({ recommendation }: { recommendation: RecommendationSummaryDTO }) {
   if (!recommendation) return null;
   return (
     <div className="bg-card border border-border p-4 rounded text-card-foreground">

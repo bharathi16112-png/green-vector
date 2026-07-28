@@ -1,6 +1,9 @@
 import { Plane } from "lucide-react";
+import type { DecisionSummaryResponse } from '../services/decision.service';
 
-export function MissionContextCard({ mission }: { mission: any }) {
+type MissionContextProps = Pick<DecisionSummaryResponse, 'flight_number' | 'origin' | 'destination' | 'aircraft_model' | 'status'>;
+
+export function MissionContextCard({ mission }: { mission: MissionContextProps }) {
   if (!mission) return null;
   return (
     <div className="bg-card border border-border p-4 rounded text-card-foreground">

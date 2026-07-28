@@ -1,4 +1,6 @@
-export function DecisionReadinessBadge({ readiness }: { readiness: any }) {
+import type { DecisionReadiness } from '../services/decision.service';
+
+export function DecisionReadinessBadge({ readiness }: { readiness: DecisionReadiness }) {
   if (!readiness) return null;
   
   let colorClass = "bg-green-500/10 text-green-500 border-green-500/20";

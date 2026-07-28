@@ -60,8 +60,26 @@ class Settings(BaseSettings):
     gemini_top_p: float = 0.95
     gemini_max_tokens: int = 2048
     gemini_timeout: int = 30
-    
+
+    # -------------------------------------------------------------------------
+    # MissionProvider Cache
+    # -------------------------------------------------------------------------
+    mission_cache_ttl_seconds: int = 60
+    """
+    TTL for the in-process MissionState cache (CachedMissionProvider).
+
+    Tune per environment:
+        Development:  5   (fast iteration)
+        Staging:     60   (default)
+        Production:  300  (minimise LangGraph calls)
+
+    Set to 0 to disable caching (every request re-executes orchestration).
+    Module 06: this setting becomes irrelevant once DatabaseMissionProvider
+    reads from persisted state instead of re-running the workflow.
+    """
+
     model_config = {"env_file": "apps/api/.env", "env_file_encoding": "utf-8", "extra": "ignore"}
+
 
 
 @lru_cache

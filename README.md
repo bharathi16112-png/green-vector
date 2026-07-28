@@ -6,7 +6,7 @@ AI Decision Intelligence for Sustainable Flight Dispatch.
 
 This is a full-stack monorepo managed by `pnpm` workspaces.
 
-- **Frontend (`apps/web`)**: React 19, Vite, TypeScript, Tailwind CSS, shadcn/ui.
+- **Frontend (`apps/web`)**: React 19, Vite, TypeScript, Tailwind CSS.
 - **Backend (`apps/api`)**: FastAPI, Python 3.12, Supabase.
 - **Packages**:
   - `packages/shared`: Shared utilities.
@@ -31,11 +31,7 @@ This is a full-stack monorepo managed by `pnpm` workspaces.
 2. **Setup Backend:**
    ```bash
    cd apps/api
-   uv venv
-   # Depending on OS, activate the virtual environment:
-   # .venv\Scripts\activate (Windows)
-   # source .venv/bin/activate (macOS/Linux)
-   uv pip install -r pyproject.toml # or uv add depending on setup
+   uv sync
    ```
 
 ### Running Locally

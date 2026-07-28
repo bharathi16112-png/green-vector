@@ -1,4 +1,6 @@
-export function TradeoffComparison({ tradeoffs }: { tradeoffs: any }) {
+import type { TradeOffSummaryDTO } from '../services/decision.service';
+
+export function TradeoffComparison({ tradeoffs }: { tradeoffs: TradeOffSummaryDTO }) {
   if (!tradeoffs) return null;
   
   return (

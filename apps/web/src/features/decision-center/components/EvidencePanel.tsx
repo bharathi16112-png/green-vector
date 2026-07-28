@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from 'lucide-react';
+import type { EvidenceSummaryDTO } from '../services/decision.service';
 
-export function EvidencePanel({ evidence }: { evidence: any[] }) {
+export function EvidencePanel({ evidence }: { evidence: EvidenceSummaryDTO[] }) {
   if (!evidence || evidence.length === 0) return null;
   
   return (
@@ -16,7 +17,7 @@ export function EvidencePanel({ evidence }: { evidence: any[] }) {
   );
 }
 
-function EvidenceItem({ ev }: { ev: any }) {
+function EvidenceItem({ ev }: { ev: EvidenceSummaryDTO }) {
   const [expanded, setExpanded] = useState(false);
   const isVerified = ev.status === 'Verified';
   
