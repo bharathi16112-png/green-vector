@@ -12,6 +12,13 @@ Routing:
 To activate LangGraph:
     1. Set MOCK_MODE=false in apps/api/.env
     2. Nothing else changes — not the API, not the frontend, not the schema.
+
+Module 06 changes:
+    - submit_dispatcher_decision() now persists the decision to the database
+      via DecisionRepository and invalidates MissionProvider so subsequent
+      reads reflect the updated audit trail.
+    - AuditMetadata.decisions is populated from the DB before returning state
+      in DatabaseMissionProvider (handled at provider level).
 """
 
 import uuid
@@ -20,6 +27,7 @@ import logging
 from datetime import datetime, timedelta
 
 from app.core.config import settings
+from app.database.session import SessionLocal
 from app.schemas.domain import (
     MissionState, MissionOverview, OrchestratorMetadata, AuditMetadata,
     RiskLevel, MissionStatus, DispatcherDecision, DecisionResponse,
@@ -28,6 +36,18 @@ from app.schemas.domain import (
 from app.services.agents.registry import AgentRegistry
 
 logger = logging.getLogger(__name__)
+
+
+def _get_mission_provider():
+    """
+    Returns the module-level mission_provider singleton.
+    Lazy import breaks the circular dependency:
+        mission_provider → mission_orchestrator → mission_provider
+    Defined at module level so tests can patch
+    'app.services.orchestrators.mission_orchestrator._get_mission_provider'.
+    """
+    from app.services.mission_provider import mission_provider
+    return mission_provider
 
 
 # ---------------------------------------------------------------------------
@@ -49,13 +69,153 @@ async def submit_dispatcher_decision(
     mission_id: str,
     decision: DispatcherDecision,
 ) -> DecisionResponse:
-    """Process and store a dispatcher decision."""
+    """
+    Persists a dispatcher decision to the database (Module 06).
+
+    Steps:
+        1. Retrieve the current MissionState (for execution_id, workflow_version,
+           recommendation_version, and any LLM metadata).
+        2. Build an immutable DispatcherDecisionRecord.
+        3. Persist via DecisionRepository (append-only).
+        4. Rebuild MissionState with the new decision appended to audit.decisions,
+           then re-persist via MissionRepository so subsequent reads include it.
+        5. Invalidate MissionProvider cache so the next get_state() returns
+           the updated state with the decision in audit.decisions.
+        6. Return DecisionResponse with the audit_id.
+
+    The decision becomes part of AuditMetadata.decisions as a dict (model_dump)
+    so the existing timeline_mapper can read it without schema changes.
+    """
+    import json
+    from app.database.models import DispatcherDecisionRecord
+    from app.repositories.decision_repository import DecisionRepository
+    from app.repositories.mission_repository import MissionRepository
+
+    _provider = _get_mission_provider()
+    audit_id = f"AUD-{uuid.uuid4().hex[:8].upper()}"
+    now = datetime.utcnow()
+
+    # ------------------------------------------------------------------
+    # 1. Retrieve current MissionState to extract execution context
+    # ------------------------------------------------------------------
+    try:
+        current_state = await _provider.get_state(mission_id)
+        execution_id = (
+            current_state.orchestrator.execution_id
+            if current_state.orchestrator
+            else f"UNKNOWN-{uuid.uuid4().hex[:8]}"
+        )
+        llm_meta = None
+        for agent in current_state.agents:
+            if agent.llm_metadata is not None:
+                llm_meta = agent.llm_metadata
+                break
+    except Exception as exc:
+        logger.warning(
+            "submit_dispatcher_decision: could not retrieve state for context",
+            extra={"mission_id": mission_id, "error": str(exc)},
+        )
+        current_state = None
+        execution_id = f"UNKNOWN-{uuid.uuid4().hex[:8]}"
+        llm_meta = None
+
+    llm_metadata_blob = (
+        llm_meta.model_dump_json() if llm_meta is not None else None
+    )
+
+    # ------------------------------------------------------------------
+    # 2 & 3. Build and persist the decision record
+    # ------------------------------------------------------------------
+    decision_record = DispatcherDecisionRecord(
+        audit_id=audit_id,
+        mission_id=mission_id,
+        execution_id=execution_id,
+        workflow_version=settings.workflow_version,
+        decision=decision.decision.value,
+        dispatcher=decision.reviewer,
+        notes=decision.notes,
+        recommendation_version="v3",
+        llm_metadata_blob=llm_metadata_blob,
+        decided_at=decision.timestamp or now,
+    )
+
+    async with SessionLocal() as session:
+        decision_repo = DecisionRepository(session)
+        await decision_repo.save_decision(decision_record)
+
+        # ------------------------------------------------------------------
+        # 4. Update MissionState audit trail and re-persist
+        # ------------------------------------------------------------------
+        if current_state is not None:
+            mission_repo = MissionRepository(session)
+            # Append the new decision to audit.decisions as a canonical dict
+            # Keys match DispatcherDecision field names so timeline_mapper works.
+            updated_decisions = list(current_state.audit.decisions) if current_state.audit else []
+            updated_decisions.append({
+                "decision": decision.decision.value,
+                "notes": decision.notes,
+                "reviewer": decision.reviewer,
+                "timestamp": (decision.timestamp or now).isoformat(),
+                "override_reason": decision.override_reason,
+                "audit_id": audit_id,
+            })
+
+            # Rebuild audit with updated decisions
+            updated_audit = current_state.audit.model_copy(
+                update={"decisions": updated_decisions, "last_updated": now}
+            ) if current_state.audit else AuditMetadata(
+                mission_id=mission_id,
+                created_at=now,
+                last_updated=now,
+                decisions=updated_decisions,
+            )
+            updated_state = current_state.model_copy(update={"audit": updated_audit})
+
+            # Delete the old cached record and write the updated one
+            await mission_repo.delete_state(
+                mission_id=mission_id,
+                workflow_version=settings.workflow_version,
+                mock_mode=settings.mock_mode,
+            )
+            await mission_repo.save_state(
+                state=updated_state,
+                workflow_version=settings.workflow_version,
+                mock_mode=settings.mock_mode,
+            )
+
+        await session.commit()
+
+    # ------------------------------------------------------------------
+    # 5. Log and return
+    # ------------------------------------------------------------------
+    from app.services.mission_provider import DatabaseMissionProvider
+    if isinstance(_provider, DatabaseMissionProvider):
+        # DB is already updated above — no additional invalidation needed
+        logger.info(
+            "Dispatcher decision persisted",
+            extra={
+                "audit_id": audit_id,
+                "mission_id": mission_id,
+                "decision": decision.decision.value,
+                "dispatcher": decision.reviewer,
+                "execution_id": execution_id,
+                "workflow_version": settings.workflow_version,
+            },
+        )
+    else:
+        # CachedMissionProvider (test/local fallback) — synchronous invalidate
+        _provider.invalidate(mission_id)
+
+    # ------------------------------------------------------------------
+    # 6. Return response
+    # ------------------------------------------------------------------
     return DecisionResponse(
         mission_id=mission_id,
         decision=decision.decision,
         status="RECORDED",
-        audit_id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
-        timestamp=datetime.utcnow(),
+        audit_id=audit_id,
+        timestamp=now,
+        mock_mode=settings.mock_mode,
     )
 
 

@@ -5,11 +5,11 @@ from app.services.decision.decision_mapper import map_mission_to_decision_summar
 def test_decision_summary_response_serializes(mock_state):
     summary = map_mission_to_decision_summary(mock_state)
     dumped = summary.model_dump()
-    assert dumped["mission_id"] == "m-test-min"
-    
+    assert dumped["mission_id"] == mock_state.mission_id
+
     # ensure it round trips
     restored = DecisionSummaryResponse.model_validate(dumped)
-    assert restored.mission_id == "m-test-min"
+    assert restored.mission_id == mock_state.mission_id
 
 def test_mission_state_is_valid_with_defaults():
     # Only mission_id is strictly required by the base model GraphState

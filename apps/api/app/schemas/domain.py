@@ -114,6 +114,7 @@ class RecommendationOption(BaseModel):
     contrail_risk: RiskLevel
     confidence: float  # 0.0 to 1.0
     notes: str
+    selected: bool = False  # True for the AI-recommended option (Module 05+)
 
 
 class AIRecommendation(BaseModel):

@@ -14,6 +14,19 @@ from app.schemas.responses.replay import ReplayMissionResponse
 from app.services.replay.replay_service import get_mission_replay
 from app.schemas.responses.decision import DecisionSummaryResponse
 from app.services.decision.decision_service import get_decision_summary
+# Module 06 — Governance endpoints
+from app.schemas.responses.governance import (
+    DecisionHistoryResponse,
+    AuditHistoryResponse,
+    MissionGovernanceSummary,
+    RecommendationVersionsResponse,
+)
+from app.services.governance import (
+    get_decision_history,
+    get_audit_history,
+    get_governance_summary,
+    get_recommendation_versions,
+)
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -142,3 +155,44 @@ async def get_mission_decision_summary(mission_id: str):
     Includes recommendation, trade-offs, evidence, and operational impact.
     """
     return await get_decision_summary(mission_id)
+
+
+# ---------------------------------------------------------------------------
+# Governance Endpoints — Module 06
+# New endpoints. No existing frontend contracts change.
+# ---------------------------------------------------------------------------
+
+@router.get("/{mission_id}/decisions", response_model=DecisionHistoryResponse)
+async def get_mission_decisions(mission_id: str):
+    """
+    Returns the full chronological decision history for a mission.
+    Sourced directly from the persistent decision store — not from MissionState cache.
+    """
+    return await get_decision_history(mission_id)
+
+
+@router.get("/{mission_id}/audit", response_model=AuditHistoryResponse)
+async def get_mission_audit(mission_id: str):
+    """
+    Returns the sequenced audit event log for a mission.
+    Suitable for compliance review and post-incident analysis.
+    """
+    return await get_audit_history(mission_id)
+
+
+@router.get("/{mission_id}/governance", response_model=MissionGovernanceSummary)
+async def get_mission_governance(mission_id: str):
+    """
+    Returns a high-level governance summary for a mission.
+    Combines MissionState flight context with persisted decision history.
+    """
+    return await get_governance_summary(mission_id)
+
+
+@router.get("/{mission_id}/recommendation-versions", response_model=RecommendationVersionsResponse)
+async def get_mission_recommendation_versions(mission_id: str):
+    """
+    Returns all recommendation versions reviewed by dispatchers for this mission.
+    Enables tracking of how AI recommendations evolved across decision cycles.
+    """
+    return await get_recommendation_versions(mission_id)

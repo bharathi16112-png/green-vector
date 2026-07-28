@@ -14,25 +14,28 @@ Architecture:
               ┌─────────┴──────────┐
               │                    │
     CachedMissionProvider    DatabaseMissionProvider
-     (Module 05.1 — now)      (Module 06 — DB read)
+     (Module 05.1 — legacy)   (Module 06 — active)
 
 Provider Contracts:
     - get_state(mission_id) always returns a fully-populated MissionState
     - The caller never knows whether the state was computed or retrieved
     - invalidate(mission_id) signals that cached state is stale
 
-Migration Path:
-    Module 06: swap CachedMissionProvider for DatabaseMissionProvider.
+Migration (Module 06):
+    DatabaseMissionProvider is now the active singleton.
+    CachedMissionProvider is retained for testing and local fallback.
     All callers (TimelineService, DecisionService, ReplayService, Router)
-    remain unchanged because they depend only on MissionProvider.get_state().
+    remain unchanged — they depend only on MissionProvider.get_state().
 """
 
 import logging
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Optional
 
 from app.core.config import settings
+from app.database.session import SessionLocal
 from app.schemas.domain import MissionState
 from app.services.orchestrators.mission_orchestrator import run_mission_orchestration
 
@@ -151,9 +154,130 @@ class CachedMissionProvider(MissionProvider):
 
 
 # ---------------------------------------------------------------------------
-# Module-level singleton
-# All services import and use this instance directly.
-# Replace with DatabaseMissionProvider() in Module 06.
+# DatabaseMissionProvider — Module 06 (Active)
+#
+# Reads MissionState from the database instead of the in-process cache.
+# Falls back to run_mission_orchestration() on a cache miss, then persists
+# the result so subsequent reads are instant.
+#
+# invalidate() deletes the DB record. The next get_state() call will
+# re-execute orchestration and write a fresh record — identical semantics
+# to CachedMissionProvider.invalidate() but durable across restarts.
 # ---------------------------------------------------------------------------
 
-mission_provider: MissionProvider = CachedMissionProvider()
+class DatabaseMissionProvider(MissionProvider):
+    """
+    Durable MissionProvider backed by the database (Module 06).
+
+    Behaviour:
+        get_state():
+            1. Open a DB session from SessionLocal
+            2. Query MissionRepository for (mission_id, workflow_version, mock_mode)
+            3. HIT  → deserialise and return MissionState
+            4. MISS → run_mission_orchestration() → persist result → return
+        invalidate():
+            1. Open a DB session
+            2. Delete all records for the compound key
+            3. Next get_state() will re-execute and re-persist
+
+    All downstream services (DecisionService, TimelineService, ReplayService)
+    call this through the MissionProvider interface — they are unaffected by
+    the swap from CachedMissionProvider (ADR-008).
+    """
+
+    async def get_state(self, mission_id: str) -> MissionState:
+        from app.repositories.mission_repository import MissionRepository
+
+        async with SessionLocal() as session:
+            repo = MissionRepository(session)
+            state = await repo.get_state(
+                mission_id=mission_id,
+                workflow_version=settings.workflow_version,
+                mock_mode=settings.mock_mode,
+            )
+
+            if state is not None:
+                logger.info(
+                    "DatabaseMissionProvider: DB HIT",
+                    extra={
+                        "mission_id": mission_id,
+                        "workflow_version": settings.workflow_version,
+                    },
+                )
+                return state
+
+            logger.info(
+                "DatabaseMissionProvider: DB MISS — executing orchestration",
+                extra={
+                    "mission_id": mission_id,
+                    "workflow_version": settings.workflow_version,
+                },
+            )
+            state = await run_mission_orchestration(mission_id)
+            await repo.save_state(
+                state=state,
+                workflow_version=settings.workflow_version,
+                mock_mode=settings.mock_mode,
+            )
+            await session.commit()
+            return state
+
+    def invalidate(self, mission_id: str) -> None:
+        """
+        Synchronous invalidate — schedules an async delete via a new event loop task.
+
+        This is called from submit_dispatcher_decision() which is itself async.
+        The actual deletion must be awaited; callers should use
+        await_invalidate() when in an async context. This sync wrapper exists
+        only to satisfy the MissionProvider ABC for compatibility with
+        CachedMissionProvider tests.
+
+        In normal (async) FastAPI request flow, call await_invalidate() directly.
+        """
+        import asyncio
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # We are inside an async context — schedule as a background task
+                loop.create_task(self._delete_from_db(mission_id))
+            else:
+                loop.run_until_complete(self._delete_from_db(mission_id))
+        except RuntimeError:
+            # No event loop — log and continue (non-critical path)
+            logger.warning(
+                "DatabaseMissionProvider.invalidate(): no event loop, skipping DB delete",
+                extra={"mission_id": mission_id},
+            )
+
+    async def await_invalidate(self, mission_id: str) -> None:
+        """
+        Async version of invalidate(). Preferred in all async contexts (e.g.
+        submit_dispatcher_decision). Awaitable so the delete is guaranteed
+        complete before the HTTP response is returned.
+        """
+        await self._delete_from_db(mission_id)
+
+    async def _delete_from_db(self, mission_id: str) -> None:
+        from app.repositories.mission_repository import MissionRepository
+
+        async with SessionLocal() as session:
+            repo = MissionRepository(session)
+            deleted = await repo.delete_state(
+                mission_id=mission_id,
+                workflow_version=settings.workflow_version,
+                mock_mode=settings.mock_mode,
+            )
+            await session.commit()
+            logger.info(
+                "DatabaseMissionProvider: invalidated",
+                extra={"mission_id": mission_id, "rows_deleted": deleted},
+            )
+
+
+# ---------------------------------------------------------------------------
+# Module-level singleton
+# All services import and use this instance directly.
+# Module 06: swapped to DatabaseMissionProvider.
+# ---------------------------------------------------------------------------
+
+mission_provider: MissionProvider = DatabaseMissionProvider()

@@ -1,6 +1,7 @@
 import json
 import logging
 import logging.config
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,7 +27,12 @@ class _JSONFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
         # Propagate structured extras set by services via extra={...}
-        for field in ("mission_id", "execution_id", "workflow_version", "agent"):
+        for field in (
+            "mission_id", "execution_id", "workflow_version", "agent",
+            # Module 06 additions
+            "audit_id", "correlation_id", "dispatcher", "decision",
+            "rows_deleted", "record_id", "count", "events",
+        ):
             if hasattr(record, field):
                 log[field] = getattr(record, field)
         if record.exc_info:
@@ -42,6 +48,30 @@ def _configure_logging() -> None:
 
 _configure_logging()
 
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Lifespan — startup / shutdown (Module 06)
+# Initialises database tables on startup so the app works out-of-the-box
+# without requiring a manual migration step in development.
+# In production, Alembic manages schema changes — create_all_tables() is safe
+# to call in both environments (CREATE TABLE IF NOT EXISTS semantics).
+# ---------------------------------------------------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    try:
+        from app.database.session import create_all_tables
+        await create_all_tables()
+        logger.info("Database tables ready", extra={"workflow_version": settings.workflow_version})
+    except Exception as exc:
+        logger.error("Database initialisation failed", extra={"error": str(exc)})
+        # Do not raise — app can still serve requests without DB in degraded mode
+    yield
+    # Shutdown (no-op for now — connection pool closed automatically)
+
+
 # ---------------------------------------------------------------------------
 # Application
 # ---------------------------------------------------------------------------
@@ -50,6 +80,7 @@ app = FastAPI(
     title=settings.api_title,
     version=settings.api_version,
     description="Backend API for Sustainable Flight Dispatch",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
