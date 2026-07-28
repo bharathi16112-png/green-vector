@@ -13,6 +13,8 @@ from app.schemas.responses.timeline import ExecutionTimelineResponse
 from app.services.timeline.timeline_service import get_mission_timeline
 from app.schemas.responses.replay import ReplayMissionResponse
 from app.services.replay.replay_service import get_mission_replay
+from app.schemas.responses.decision import DecisionSummaryResponse
+from app.services.decision.decision_service import get_decision_summary
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -132,3 +134,11 @@ async def get_mission_replay_endpoint(mission_id: str):
     Returns the replay frames for a completed mission workflow.
     """
     return await get_mission_replay(mission_id)
+
+@router.get("/{mission_id}/decision-summary", response_model=DecisionSummaryResponse)
+async def get_mission_decision_summary(mission_id: str):
+    """
+    Returns the Decision Center payload for a mission.
+    Includes recommendation, trade-offs, evidence, and operational impact.
+    """
+    return await get_decision_summary(mission_id)

@@ -7,10 +7,12 @@ import { AuditTab } from './tabs/AuditTab';
 import { ContrailIntelligencePanel } from '../../contrail-map/components/ContrailIntelligencePanel';
 import { TimelinePanel } from '../../timeline/components/TimelinePanel';
 import { ReplayPanel } from '../../replay/components/ReplayPanel';
+import { DecisionCenter } from '../../decision-center/components/DecisionCenter';
 
 const TABS = [
+  { id: 'decision' as const, label: 'Decision Center' },
   { id: 'overview' as const, label: 'Overview' },
-  { id: 'recommendation' as const, label: 'Recommendation' },
+  { id: 'recommendation' as const, label: 'Old Recommendation' },
   { id: 'map' as const, label: 'Contrail Map' },
   { id: 'timeline' as const, label: 'Timeline' },
   { id: 'replay' as const, label: 'Replay' },
@@ -43,6 +45,9 @@ export function MissionBody({ state }: { state: MissionState }) {
 
       {/* Tab Content */}
       <div className="flex-1 overflow-y-auto p-6">
+        {activeTab === 'decision' && (
+          <DecisionCenter missionId={state.mission.mission_id} />
+        )}
         {activeTab === 'overview' && (
           <OverviewTab mission={state.mission} impact={state.impact} />
         )}

@@ -7,7 +7,7 @@ import { Database, Zap } from 'lucide-react';
 function getStatusBadge(eventType: string): AgentStatusEnum {
   if (eventType.includes('STARTED')) return 'RUNNING';
   if (eventType.includes('COMPLETED') || eventType === TimelineEventType.DISPATCHER_DECISION) return 'COMPLETED';
-  return 'PENDING';
+  return 'PENDING' as any;
 }
 
 export function ReplayViewport({ activeFrame }: { activeFrame: ReplayFrame }) {
