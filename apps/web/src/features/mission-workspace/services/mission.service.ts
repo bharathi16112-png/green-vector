@@ -1,29 +1,30 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MissionState, DispatcherDecision, DecisionResponse } from '../../../../../../packages/types';
-
-const API_BASE = 'http://localhost:8000/api/v1';
+import apiClient from '../../../lib/apiClient';
 
 // ---------------------------------------------------------------------------
 // API Functions
 // ---------------------------------------------------------------------------
 
 async function fetchMission(missionId: string): Promise<MissionState> {
-  const res = await fetch(`${API_BASE}/missions/${missionId}`);
-  if (!res.ok) throw new Error(`Failed to fetch mission ${missionId}`);
-  return res.json();
+  const res = await apiClient.get<MissionState>(`/missions/${missionId}`);
+  return res.data;
 }
 
 async function postDecision(
   missionId: string,
   decision: DispatcherDecision
 ): Promise<DecisionResponse> {
-  const res = await fetch(`${API_BASE}/missions/${missionId}/decision`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(decision),
-  });
-  if (!res.ok) throw new Error('Failed to submit decision');
-  return res.json();
+  try {
+    const res = await apiClient.post<DecisionResponse>(`/missions/${missionId}/decision`, decision);
+    return res.data;
+  } catch (err: any) {
+    const status = err?.response?.status;
+    const errorData = err?.response?.data ?? null;
+    const detail = errorData?.detail ?? 'Failed to submit decision';
+    const e = Object.assign(new Error(detail), { status, response: { data: errorData } });
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -40,7 +41,15 @@ export function useMission(missionId: string) {
 }
 
 export function useSubmitDecision(missionId: string) {
+  const queryClient = useQueryClient();
+
   return useMutation<DecisionResponse, Error, DispatcherDecision>({
     mutationFn: (decision) => postDecision(missionId, decision),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mission', missionId] });
+      queryClient.invalidateQueries({ queryKey: ['timeline', missionId] });
+      queryClient.invalidateQueries({ queryKey: ['governance', missionId] });
+      queryClient.invalidateQueries({ queryKey: ['decisions', missionId] });
+    },
   });
 }

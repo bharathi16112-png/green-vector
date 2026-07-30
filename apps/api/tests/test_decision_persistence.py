@@ -204,7 +204,7 @@ async def test_audit_decisions_updated_in_persisted_state(db_factory, mock_state
     assert updated_state is not None
     assert len(updated_state.audit.decisions) == 1
     d = updated_state.audit.decisions[0]
-    assert d["decision"] == "APPROVE"
-    assert d["audit_id"] == response.audit_id
-    assert d["reviewer"] == "J. Davies"
-    assert d["notes"] == "Approved — climate benefit justified."
+    assert d.decision == "APPROVE"
+    assert d.audit_id == response.audit_id
+    assert d.reviewer == "J. Davies"
+    assert d.notes == "Approved — climate benefit justified."

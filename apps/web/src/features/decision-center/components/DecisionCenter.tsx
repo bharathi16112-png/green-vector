@@ -22,7 +22,7 @@ export function DecisionCenter({ missionId }: { missionId: string }) {
           <MissionContextCard mission={summary} />
           <RecommendationSnapshot recommendation={summary.recommendation} />
           <TradeoffComparison tradeoffs={summary.tradeoffs} />
-          <DecisionConsole actions={summary.dispatcher_actions} />
+          <DecisionConsole actions={summary.dispatcher_actions} missionId={missionId} />
         </div>
         <div className="space-y-6">
           <EvidencePanel evidence={summary.evidence} />

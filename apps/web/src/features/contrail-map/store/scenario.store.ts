@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from 'zustand/react';
 import type { ScenarioStoreState } from '../../../../../../packages/types';
 
 interface ScenarioStore extends ScenarioStoreState {

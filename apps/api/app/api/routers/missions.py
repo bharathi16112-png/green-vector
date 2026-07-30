@@ -1,8 +1,10 @@
-from fastapi import APIRouter
-from typing import List
-from datetime import datetime, timedelta
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.database.session import get_db
+from app.api.dependencies.auth import require_authenticated, require_dispatcher
+from typing import List, Optional
 from app.schemas.domain import (
-    Mission, Flight, Aircraft, ContrailAnalysis, RiskLevel, MissionStatus,
+    Mission,
     MissionState, DispatcherDecision, DecisionResponse, ScenariosResponse
 )
 from app.services.orchestrators.mission_orchestrator import submit_dispatcher_decision
@@ -27,6 +29,9 @@ from app.services.governance import (
     get_governance_summary,
     get_recommendation_versions,
 )
+# Module 07 — Real mission data
+from app.repositories.mission_repository import MissionRepository
+from app.services.missions import mission_mapper
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -35,78 +40,22 @@ router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 # Missions List (Operations Center)
 # ---------------------------------------------------------------------------
 
-def generate_mock_missions() -> List[Mission]:
-    now = datetime.utcnow()
-    return [
-        Mission(id="m-001", status=MissionStatus.PENDING_REVIEW, priority="High",
-                flight=Flight(id="f-001", flight_number="BA117", origin="LHR", destination="JFK",
-                              departure_time=now + timedelta(hours=2), arrival_time=now + timedelta(hours=9)),
-                aircraft=Aircraft(id="a-001", tail_number="G-XWBA", model="A350-1000"),
-                weatherSummary="Clear at LHR, strong headwinds over Atlantic.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.HIGH, impact_score=85.0),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=5)),
-        Mission(id="m-002", status=MissionStatus.IN_PROGRESS, priority="Medium",
-                flight=Flight(id="f-002", flight_number="BA213", origin="LHR", destination="BOS",
-                              departure_time=now + timedelta(hours=3), arrival_time=now + timedelta(hours=10)),
-                aircraft=Aircraft(id="a-002", tail_number="G-ZBJB", model="B787-8"),
-                weatherSummary="Slight turbulence expected.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.MEDIUM, impact_score=45.0),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=15)),
-        Mission(id="m-003", status=MissionStatus.DISPATCHED, priority="Low",
-                flight=Flight(id="f-003", flight_number="BA1482", origin="LHR", destination="EDI",
-                              departure_time=now + timedelta(hours=1), arrival_time=now + timedelta(hours=2)),
-                aircraft=Aircraft(id="a-003", tail_number="G-EUUX", model="A320"),
-                weatherSummary="Clear skies.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.LOW, impact_score=10.0),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=30)),
-        Mission(id="m-004", status=MissionStatus.ANALYZING, priority="High",
-                flight=Flight(id="f-004", flight_number="BA5", origin="LHR", destination="NRT",
-                              departure_time=now + timedelta(hours=5), arrival_time=now + timedelta(hours=19)),
-                aircraft=Aircraft(id="a-004", tail_number="G-STBA", model="B777-300ER"),
-                weatherSummary="Typhoon warning near NRT.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.UNKNOWN, impact_score=0.0),
-                analysisStatus="IN_PROGRESS", lastUpdated=now - timedelta(minutes=2)),
-        Mission(id="m-005", status=MissionStatus.PENDING_REVIEW, priority="Critical",
-                flight=Flight(id="f-005", flight_number="BA269", origin="LHR", destination="LAX",
-                              departure_time=now + timedelta(hours=2), arrival_time=now + timedelta(hours=12)),
-                aircraft=Aircraft(id="a-005", tail_number="G-XWBB", model="A350-1000"),
-                weatherSummary="Severe storms over US Midwest, reroute likely.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.HIGH, impact_score=92.5),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=1)),
-        Mission(id="m-006", status=MissionStatus.DRAFT, priority="Medium",
-                flight=Flight(id="f-006", flight_number="BA295", origin="LHR", destination="ORD",
-                              departure_time=now + timedelta(hours=6), arrival_time=now + timedelta(hours=14)),
-                aircraft=Aircraft(id="a-006", tail_number="G-ZBJC", model="B787-8"),
-                weatherSummary="Standard conditions.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.LOW, impact_score=15.0),
-                analysisStatus="PENDING", lastUpdated=now - timedelta(minutes=60)),
-        Mission(id="m-007", status=MissionStatus.PENDING_REVIEW, priority="Medium",
-                flight=Flight(id="f-007", flight_number="BA11", origin="LHR", destination="SIN",
-                              departure_time=now + timedelta(hours=4), arrival_time=now + timedelta(hours=17)),
-                aircraft=Aircraft(id="a-007", tail_number="G-STBB", model="B777-300ER"),
-                weatherSummary="Clear route.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.HIGH, impact_score=75.0),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=10)),
-        Mission(id="m-008", status=MissionStatus.DISPATCHED, priority="Low",
-                flight=Flight(id="f-008", flight_number="BA902", origin="LHR", destination="FRA",
-                              departure_time=now + timedelta(hours=1), arrival_time=now + timedelta(hours=2)),
-                aircraft=Aircraft(id="a-008", tail_number="G-EUUY", model="A320"),
-                weatherSummary="Light rain at FRA.",
-                contrail_analysis=ContrailAnalysis(risk_level=RiskLevel.LOW, impact_score=5.0),
-                analysisStatus="COMPLETED", lastUpdated=now - timedelta(minutes=45)),
-    ]
-
-
-@router.get("", response_model=List[Mission])
-async def get_missions():
-    return generate_mock_missions()
+@router.get("", response_model=List[Mission], dependencies=[Depends(require_authenticated)])
+async def get_missions(
+    status: Optional[str] = None,
+    assigned_dispatcher: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    repo = MissionRepository(db)
+    records = await repo.list_missions(status=status, assigned_dispatcher=assigned_dispatcher)
+    return [mission_mapper.mission_record_to_mission(r) for r in records]
 
 
 # ---------------------------------------------------------------------------
 # Mission Detail (Mission Workspace)
 # ---------------------------------------------------------------------------
 
-@router.get("/{mission_id}", response_model=MissionState)
+@router.get("/{mission_id}", response_model=MissionState, dependencies=[Depends(require_authenticated)])
 async def get_mission(mission_id: str):
     """
     Returns the full MissionState for a given mission.
@@ -117,7 +66,7 @@ async def get_mission(mission_id: str):
     return await mission_provider.get_state(mission_id)
 
 
-@router.post("/{mission_id}/decision", response_model=DecisionResponse)
+@router.post("/{mission_id}/decision", response_model=DecisionResponse, dependencies=[Depends(require_dispatcher)])
 async def submit_decision(mission_id: str, decision: DispatcherDecision):
     """
     Records a dispatcher decision for a mission.
@@ -126,29 +75,43 @@ async def submit_decision(mission_id: str, decision: DispatcherDecision):
     return await submit_dispatcher_decision(mission_id, decision)
 
 
-@router.get("/{mission_id}/scenarios", response_model=ScenariosResponse)
-async def get_mission_scenarios(mission_id: str):
+@router.get("/{mission_id}/scenarios", response_model=ScenariosResponse, dependencies=[Depends(require_authenticated)])
+async def get_mission_scenarios(mission_id: str, db: AsyncSession = Depends(get_db)):
     """
     Returns three route scenarios with ISSR geometry, metrics, and narrative.
+    Passes actual mission context (origin, destination, contrail risk) so
+    scenarios reflect the real route rather than a generic placeholder.
     In Module 06, this will invoke the LangGraph Scenario Generator node.
     """
+    repo = MissionRepository(db)
+    record = await repo.get_mission(mission_id)
+    if record is not None:
+        return await get_scenarios(
+            mission_id,
+            origin=record.origin,
+            destination=record.destination,
+            contrail_risk=record.contrail_risk,
+            contrail_impact_score=record.contrail_impact_score,
+            flight_number=record.flight_number,
+        )
+    # Fallback: mission not in DB yet (e.g. in-memory mock mode)
     return await get_scenarios(mission_id)
 
-@router.get("/{mission_id}/timeline", response_model=ExecutionTimelineResponse)
-async def get_mission_timeline_endpoint(mission_id: str):
+@router.get("/{mission_id}/timeline", response_model=ExecutionTimelineResponse, dependencies=[Depends(require_authenticated)])
+async def get_mission_timeline_endpoint(mission_id: str, db: AsyncSession = Depends(get_db)):
     """
     Returns the execution timeline representing the AI workflow steps.
     """
-    return await get_mission_timeline(mission_id)
+    return await get_mission_timeline(mission_id, db)
 
-@router.get("/{mission_id}/replay", response_model=ReplayMissionResponse)
-async def get_mission_replay_endpoint(mission_id: str):
+@router.get("/{mission_id}/replay", response_model=ReplayMissionResponse, dependencies=[Depends(require_authenticated)])
+async def get_mission_replay_endpoint(mission_id: str, db: AsyncSession = Depends(get_db)):
     """
     Returns the replay frames for a completed mission workflow.
     """
-    return await get_mission_replay(mission_id)
+    return await get_mission_replay(mission_id, db)
 
-@router.get("/{mission_id}/decision-summary", response_model=DecisionSummaryResponse)
+@router.get("/{mission_id}/decision-summary", response_model=DecisionSummaryResponse, dependencies=[Depends(require_authenticated)])
 async def get_mission_decision_summary(mission_id: str):
     """
     Returns the Decision Center payload for a mission.
@@ -162,7 +125,7 @@ async def get_mission_decision_summary(mission_id: str):
 # New endpoints. No existing frontend contracts change.
 # ---------------------------------------------------------------------------
 
-@router.get("/{mission_id}/decisions", response_model=DecisionHistoryResponse)
+@router.get("/{mission_id}/decisions", response_model=DecisionHistoryResponse, dependencies=[Depends(require_authenticated)])
 async def get_mission_decisions(mission_id: str):
     """
     Returns the full chronological decision history for a mission.
@@ -171,7 +134,7 @@ async def get_mission_decisions(mission_id: str):
     return await get_decision_history(mission_id)
 
 
-@router.get("/{mission_id}/audit", response_model=AuditHistoryResponse)
+@router.get("/{mission_id}/audit", response_model=AuditHistoryResponse, dependencies=[Depends(require_authenticated)])
 async def get_mission_audit(mission_id: str):
     """
     Returns the sequenced audit event log for a mission.
@@ -180,7 +143,7 @@ async def get_mission_audit(mission_id: str):
     return await get_audit_history(mission_id)
 
 
-@router.get("/{mission_id}/governance", response_model=MissionGovernanceSummary)
+@router.get("/{mission_id}/governance", response_model=MissionGovernanceSummary, dependencies=[Depends(require_authenticated)])
 async def get_mission_governance(mission_id: str):
     """
     Returns a high-level governance summary for a mission.
@@ -189,7 +152,7 @@ async def get_mission_governance(mission_id: str):
     return await get_governance_summary(mission_id)
 
 
-@router.get("/{mission_id}/recommendation-versions", response_model=RecommendationVersionsResponse)
+@router.get("/{mission_id}/recommendation-versions", response_model=RecommendationVersionsResponse, dependencies=[Depends(require_authenticated)])
 async def get_mission_recommendation_versions(mission_id: str):
     """
     Returns all recommendation versions reviewed by dispatchers for this mission.

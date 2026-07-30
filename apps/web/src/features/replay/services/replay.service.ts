@@ -38,12 +38,11 @@ export interface ReplayMissionResponse {
   replay_frames: ReplayFrame[];
 }
 
+import apiClient from '../../../lib/apiClient';
+
 const fetchReplay = async (missionId: string): Promise<ReplayMissionResponse> => {
-  const response = await fetch(`/api/v1/missions/${missionId}/replay`);
-  if (!response.ok) {
-    throw new Error('Failed to fetch mission replay');
-  }
-  return response.json();
+  const response = await apiClient.get<ReplayMissionResponse>(`/missions/${missionId}/replay`);
+  return response.data;
 };
 
 export function useReplay(missionId: string) {

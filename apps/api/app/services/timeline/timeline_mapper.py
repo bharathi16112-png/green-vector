@@ -109,26 +109,15 @@ def map_state_to_timeline(state: MissionState) -> list[TimelineEvent]:
     # ------------------------------------------------------------------
     # 3. Dispatcher Decision (if any persisted decisions exist)
     #
-    # Fix: audit.decisions stores DispatcherDecision dicts via model_dump().
-    # Canonical keys: 'decision' (not 'action'), 'notes' (not 'reasoning'),
-    # 'reviewer', 'timestamp'.
-    # We use .get() with fallbacks so partial/legacy dicts degrade gracefully.
+    # audit.decisions is now list[DecisionAuditEntry] — use typed attribute access.
     # ------------------------------------------------------------------
     if state.audit and state.audit.decisions:
         latest = state.audit.decisions[-1]
 
-        # Support both dict (from model_dump) and object (from Pydantic model)
-        if isinstance(latest, dict):
-            decision_action = latest.get("decision") or latest.get("action", "UNKNOWN")
-            decision_notes = latest.get("notes") or latest.get("reasoning", "")
-            decision_ts = latest.get("timestamp", state.timestamp)
-            reviewer = latest.get("reviewer", "Unknown Dispatcher")
-        else:
-            # DispatcherDecision Pydantic object
-            decision_action = str(latest.decision)
-            decision_notes = latest.notes
-            decision_ts = latest.timestamp
-            reviewer = latest.reviewer
+        decision_action = str(latest.decision)
+        decision_notes = latest.notes
+        decision_ts = latest.timestamp
+        reviewer = latest.reviewer
 
         events.append(
             TimelineEvent(

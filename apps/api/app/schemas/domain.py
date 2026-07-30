@@ -9,11 +9,41 @@ will be replaced with a real LangGraph workflow, but these models will NOT chang
 The MissionState model is the single source of truth that maps 1:1 to future LangGraph State.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Literal
 from datetime import datetime
 from enum import Enum
 from .agent_context import AgentContext
+
+
+class Module08Approval(BaseModel):
+    status: str = "PENDING"
+    requested_at: Optional[datetime] = None
+    reviewed_at: Optional[datetime] = None
+    review_notes: Optional[str] = None
+
+
+class Module08Recommendation(BaseModel):
+    agent_name: str
+    recommendation: str
+    evidence: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+
+
+class Module08Scenario(BaseModel):
+    name: str
+    rationale: str
+    rank: int
+
+
+class Module08Evaluation(BaseModel):
+    groundedness: float = 0.0
+    faithfulness: float = 0.0
+    consistency: float = 0.0
+    latency_ms: int = 0
+    cost_usd: float = 0.0
+    hallucination_score: float = 0.0
+    recommendation_quality: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -44,6 +74,27 @@ class DecisionEnum(str, Enum):
     APPROVE = "APPROVE"
     REJECT = "REJECT"
     REQUEST_SCENARIO = "REQUEST_SCENARIO"
+
+
+# ---------------------------------------------------------------------------
+# Audit Models
+# ---------------------------------------------------------------------------
+
+class DecisionAuditEntry(BaseModel):
+    """
+    Strongly-typed decision entry for audit trail.
+    Replaces dict in AuditMetadata.decisions.
+    use_enum_values=True ensures DecisionEnum serialises as a plain string,
+    preserving byte-for-byte JSON compatibility with the previous list[dict] format.
+    """
+    model_config = ConfigDict(use_enum_values=True)
+    
+    decision: DecisionEnum
+    notes: str
+    reviewer: str
+    timestamp: datetime
+    audit_id: str
+    override_reason: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -197,13 +248,14 @@ class OrchestratorMetadata(BaseModel):
     completed_at: datetime
     state: str  # "COMPLETED", "PARTIAL", "FAILED"
     mock_mode: bool = True
+    recommendation_version: str = "v1"
 
 
 class AuditMetadata(BaseModel):
     mission_id: str
     created_at: datetime
     last_updated: datetime
-    decisions: list[dict] = Field(default_factory=list)
+    decisions: list[DecisionAuditEntry] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -261,6 +313,10 @@ class MissionState(GraphState):
     orchestrator: Optional[OrchestratorMetadata] = None
     audit: Optional[AuditMetadata] = None
     mock_mode: bool = True
+    module08_approval: Optional[Module08Approval] = None
+    module08_recommendations: list[Module08Recommendation] = Field(default_factory=list)
+    module08_scenarios: list[Module08Scenario] = Field(default_factory=list)
+    module08_evaluation: Optional[Module08Evaluation] = None
 
 
 # ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Search, Filter, AlertTriangle, ArrowRight, Plane, Clock, ExternalLink } from "lucide-react";
 import type { Mission } from '../../../../../../packages/types';
+import apiClient from '../../../lib/apiClient';
 
 const STATUS_STYLES: Record<string, string> = {
   PENDING_REVIEW: 'bg-primary/10 text-primary border-primary/20',
@@ -20,9 +21,8 @@ export function MissionQueue() {
   const { data: missions, isLoading } = useQuery<Mission[]>({
     queryKey: ['missions'],
     queryFn: async () => {
-      const res = await fetch('http://localhost:8000/api/v1/missions');
-      if (!res.ok) throw new Error('Failed to fetch missions');
-      return res.json();
+      const res = await apiClient.get<Mission[]>('/missions');
+      return res.data;
     }
   });
 

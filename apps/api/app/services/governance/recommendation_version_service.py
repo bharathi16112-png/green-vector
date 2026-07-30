@@ -6,9 +6,14 @@ Each dispatcher decision captures the recommendation_version at the time
 of review, producing a traceable recommendation audit trail.
 
 Flow:  Router → get_recommendation_versions() → DecisionRepository → mapper → DTO
+
+Module 06.5: Raises HTTPException 503 when database is unavailable.
 """
 
 import logging
+
+from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.database.session import SessionLocal
 from app.repositories.decision_repository import DecisionRepository
@@ -26,10 +31,23 @@ async def get_recommendation_versions(mission_id: str) -> RecommendationVersions
     Module 06 decisions. In Module 07, when recommendations are regenerated
     with real data, the version will increment and this service will surface
     the full review history.
+
+    Raises:
+        HTTPException 503: Database connection unavailable.
     """
-    async with SessionLocal() as session:
-        repo = DecisionRepository(session)
-        records = await repo.get_decisions_for_mission(mission_id)
+    try:
+        async with SessionLocal() as session:
+            repo = DecisionRepository(session)
+            records = await repo.get_decisions_for_mission(mission_id)
+    except (OperationalError, SQLAlchemyError) as exc:
+        logger.error(
+            "get_recommendation_versions: database unavailable",
+            extra={"mission_id": mission_id, "error": str(exc)},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection unavailable. Please try again in a few moments.",
+        ) from exc
 
     logger.info(
         "Recommendation versions retrieved",

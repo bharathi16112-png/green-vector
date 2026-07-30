@@ -96,7 +96,7 @@ async def weather_intelligence_node(state: MissionState) -> MissionState:
     """
     started_at = datetime.utcnow()
     try:
-        state = await AGENTS["weather_intelligence"].execute(state)
+        state = await AGENTS["weather_intelligence"].run(state)
         _backfill_timing(state, started_at)
         return state
     except Exception as exc:
@@ -111,7 +111,7 @@ async def contrail_analysis_node(state: MissionState) -> MissionState:
     """
     started_at = datetime.utcnow()
     try:
-        state = await AGENTS["contrail_analysis"].execute(state)
+        state = await AGENTS["contrail_analysis"].run(state)
         _backfill_timing(state, started_at)
         return state
     except Exception as exc:
@@ -126,7 +126,7 @@ async def fuel_tradeoff_node(state: MissionState) -> MissionState:
     """
     started_at = datetime.utcnow()
     try:
-        state = await AGENTS["fuel_tradeoff"].execute(state)
+        state = await AGENTS["fuel_tradeoff"].run(state)
         _backfill_timing(state, started_at)
         return state
     except Exception as exc:
@@ -141,7 +141,7 @@ async def safety_validation_node(state: MissionState) -> MissionState:
     """
     started_at = datetime.utcnow()
     try:
-        state = await AGENTS["safety_validation"].execute(state)
+        state = await AGENTS["safety_validation"].run(state)
         _backfill_timing(state, started_at)
         return state
     except Exception as exc:
@@ -156,7 +156,7 @@ async def explainability_generation_node(state: MissionState) -> MissionState:
     """
     started_at = datetime.utcnow()
     try:
-        state = await AGENTS["explainability_generation"].execute(state)
+        state = await AGENTS["explainability_generation"].run(state)
         _backfill_timing(state, started_at)
         return state
     except Exception as exc:

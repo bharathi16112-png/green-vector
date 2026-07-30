@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from 'zustand/react';
 
 interface TimelineState {
   selectedEventId: string | null;

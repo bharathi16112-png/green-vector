@@ -1,0 +1,36 @@
+version: "v1"
+rules:
+  - id: "R001"
+    applies_to: ["ALL"]
+    description: "Do not route through active volcanic ash cloud areas."
+  - id: "R002"
+    applies_to: ["ALL"]
+    description: "Avoid NAT HLA sectors with known runway closures or active military exercises."
+# Safety Rules v1 — Green Vector Mission Control
+version: "1.0.0"
+rules:
+  - id: SR-001
+    name: "NAT HLA Clearance"
+    description: "Verify NAT HLA airspace is clear for planned altitude"
+    severity: HIGH
+    applies_to: ["TRANSATLANTIC"]
+  - id: SR-002
+    name: "SIGMET Check"
+    description: "Check for active SIGMETs along route"
+    severity: HIGH
+    applies_to: ["ALL"]
+  - id: SR-003
+    name: "NOTAM Review"
+    description: "Review relevant NOTAMs for departure and arrival airports"
+    severity: MEDIUM
+    applies_to: ["ALL"]
+  - id: SR-004
+    name: "Fuel Reserve Compliance"
+    description: "Ensure planned fuel load meets regulatory reserves"
+    severity: HIGH
+    applies_to: ["ALL"]
+  - id: SR-005
+    name: "Alternate Airport Availability"
+    description: "Verify alternate airports are available and suitable"
+    severity: MEDIUM
+    applies_to: ["ALL"]

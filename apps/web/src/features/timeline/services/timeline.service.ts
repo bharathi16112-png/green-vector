@@ -53,12 +53,11 @@ export interface ExecutionTimelineResponse {
   events: TimelineEvent[];
 }
 
+import apiClient from '../../../lib/apiClient';
+
 const fetchTimeline = async (missionId: string): Promise<ExecutionTimelineResponse> => {
-  const response = await fetch(`/api/v1/missions/${missionId}/timeline`);
-  if (!response.ok) {
-    throw new Error('Failed to fetch mission timeline');
-  }
-  return response.json();
+  const response = await apiClient.get<ExecutionTimelineResponse>(`/missions/${missionId}/timeline`);
+  return response.data;
 };
 
 export function useTimeline(missionId: string) {

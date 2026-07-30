@@ -150,9 +150,11 @@ def test_dispatcher_decision_event_uses_decision_key():
     assert "REJECT" in decision_events[0].summary
 
 
-def test_dispatcher_decision_action_fallback_still_works():
+def test_dispatcher_decision_typed_attribute_access_works():
     """
-    Legacy dicts that use 'action' instead of 'decision' should degrade gracefully.
+    AuditMetadata.decisions is now list[DecisionAuditEntry] — typed attribute access.
+    Verify the mapper reads the decision value correctly from a DecisionAuditEntry.
+    (This replaces the legacy 'action' key fallback test — that path no longer exists.)
     """
     from datetime import datetime, UTC
 
@@ -179,10 +181,11 @@ def test_dispatcher_decision_action_fallback_still_works():
             last_updated=now,
             decisions=[
                 {
-                    "action": "APPROVE",        # legacy key
-                    "reasoning": "Looks good",  # legacy key
+                    "decision": "APPROVE",
+                    "notes": "Looks good",
                     "reviewer": "Old Dispatcher",
                     "timestamp": now.isoformat(),
+                    "audit_id": "AUD-LEGACY01",
                 }
             ],
         ),

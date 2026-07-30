@@ -14,16 +14,21 @@ Design decisions:
     extend GraphState without touching MissionState (Rec 12).
   - Node names use full operational terminology for self-documenting visualisations
     and logs (Rec 9).
+  - get_checkpointer() is an async helper for runtime PostgreSQL checkpointer
+    injection. The module-level singleton always uses MemorySaver because
+    AsyncPostgresSaver requires a running event loop at compile time (Rec 7).
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from app.core.config import settings
 from app.schemas.domain import MissionState
 from app.services.graph.nodes import (
     contrail_analysis_node,
@@ -35,6 +40,20 @@ from app.services.graph.nodes import (
 
 if TYPE_CHECKING:
     from langgraph.graph.graph import CompiledGraph
+
+# ---------------------------------------------------------------------------
+# Optional PostgreSQL checkpointer — import guard so the module loads fine
+# when asyncpg / langgraph-checkpoint-postgres are not installed.
+# ---------------------------------------------------------------------------
+try:
+    import asyncpg  # noqa: F401 — presence check only
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+    _POSTGRES_AVAILABLE = True
+except ImportError:
+    _POSTGRES_AVAILABLE = False
+    AsyncPostgresSaver = None  # type: ignore[assignment,misc]
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # GraphState alias (Rec 12)
@@ -62,7 +81,15 @@ def build_mission_graph() -> "CompiledGraph":
                                             └─► END
 
     Called once at module import. Do NOT call per-request.
+
+    NOTE: MemorySaver is always used here because this function is synchronous
+    and AsyncPostgresSaver requires a running event loop.  For PostgreSQL
+    persistence, call get_checkpointer() at request time and pass the
+    returned checkpointer to graph.compile() in a dedicated async factory.
     """
+    # MemorySaver is the correct choice for the module-level compile.
+    # For PostgreSQL environments, the checkpointer can be swapped at runtime
+    # via get_checkpointer() — see that function's docstring for details.
     checkpointer = MemorySaver()
 
     graph: StateGraph = StateGraph(GraphState)
@@ -83,6 +110,54 @@ def build_mission_graph() -> "CompiledGraph":
     graph.add_edge("explainability_generation", END)
 
     return graph.compile(checkpointer=checkpointer)
+
+
+# ---------------------------------------------------------------------------
+# Runtime checkpointer factory (Module 07)
+# ---------------------------------------------------------------------------
+
+async def get_checkpointer():
+    """
+    Returns the appropriate LangGraph checkpointer for the current environment.
+
+    - PostgreSQL (``database_url`` starts with ``postgresql`` or ``postgres``):
+      Returns an ``AsyncPostgresSaver`` connected via ``settings.database_url``.
+      Requires ``asyncpg`` and ``langgraph-checkpoint-postgres`` to be installed.
+      Falls back to ``MemorySaver`` with a warning if either is missing or the
+      connection cannot be established.
+
+    - All other environments (SQLite, etc.):
+      Returns ``MemorySaver()``.
+
+    This function is intended for async request handlers or lifespan hooks that
+    need a persistent checkpointer.  The module-level singleton (``get_graph``)
+    always uses ``MemorySaver`` because ``AsyncPostgresSaver`` requires a live
+    event loop at compile time.
+    """
+    db_url: str = settings.database_url
+
+    if db_url.startswith(("postgresql", "postgres")):
+        if not _POSTGRES_AVAILABLE:
+            logger.warning(
+                "PostgreSQL database_url detected but asyncpg / "
+                "langgraph-checkpoint-postgres are not installed. "
+                "Falling back to MemorySaver."
+            )
+            return MemorySaver()
+
+        try:
+            checkpointer = AsyncPostgresSaver.from_conn_string(db_url)
+            logger.info("AsyncPostgresSaver initialised for checkpointing.")
+            return checkpointer
+        except Exception as exc:  # pragma: no cover
+            logger.warning(
+                "Failed to create AsyncPostgresSaver (%s). "
+                "Falling back to MemorySaver.",
+                exc,
+            )
+            return MemorySaver()
+
+    return MemorySaver()
 
 
 # ---------------------------------------------------------------------------

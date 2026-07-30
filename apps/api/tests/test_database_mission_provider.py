@@ -1,5 +1,5 @@
 """
-Tests — DatabaseMissionProvider (Module 06)
+Tests — DatabaseMissionProvider (Module 06 / Module 07)
 
 Verifies that DatabaseMissionProvider correctly:
   - Returns persisted state on a DB hit (no orchestration re-execution)
@@ -7,6 +7,7 @@ Verifies that DatabaseMissionProvider correctly:
   - await_invalidate() → next call triggers re-execution and re-persistence
   - Compound key (workflow_version, mock_mode) isolation
   - State round-trip preserves critical fields
+  - Raises HTTP 404 when the MissionRecord does not exist (Module 07)
 
 All DB interactions use an in-memory SQLite database.
 Orchestration is mocked to keep tests fast and deterministic.
@@ -16,12 +17,16 @@ Patch targets:
   - app.services.mission_provider.run_mission_orchestration — same module import
 """
 
+from datetime import datetime, UTC, timedelta
+
 import pytest
 import pytest_asyncio
 from unittest.mock import AsyncMock, patch
 
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
+from app.database.models import MissionRecord
 from app.database.session import Base
 from app.services.mission_provider import DatabaseMissionProvider
 
@@ -48,15 +53,47 @@ async def test_factory(in_memory_engine):
     )
 
 
+@pytest_asyncio.fixture
+async def seeded_factory(in_memory_engine):
+    """
+    Returns a session factory whose DB already contains a MissionRecord for
+    'mission_id = m-test-full'.  Tests that exercise the DB-MISS → orchestration
+    path require this record so the new 404 guard does not fire.
+    """
+    now = datetime.now(UTC).replace(tzinfo=None)  # SQLite stores naive datetimes
+    record = MissionRecord(
+        id="m-test-full",
+        flight_number="GV001",
+        origin="LHR",
+        destination="JFK",
+        aircraft_model="A350",
+        tail_number="G-XWBA",
+        scheduled_departure=now + timedelta(hours=2),
+        scheduled_arrival=now + timedelta(hours=10),
+        status="PENDING_REVIEW",
+        assigned_dispatcher="J. Doe",
+        priority="High",
+        contrail_risk="HIGH",
+        contrail_impact_score=0.8,
+    )
+    factory = async_sessionmaker(
+        bind=in_memory_engine, class_=AsyncSession, expire_on_commit=False
+    )
+    async with factory() as session:
+        session.add(record)
+        await session.commit()
+    return factory
+
+
 # ---------------------------------------------------------------------------
 # DB Miss → orchestration executes → state persisted
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_db_miss_triggers_orchestration(test_factory, mock_state):
+async def test_db_miss_triggers_orchestration(seeded_factory, mock_state):
     mock_orchestrate = AsyncMock(return_value=mock_state)
 
-    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+    with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
          patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
         prov = DatabaseMissionProvider()
         result = await prov.get_state("m-test-full")
@@ -66,11 +103,11 @@ async def test_db_miss_triggers_orchestration(test_factory, mock_state):
 
 
 @pytest.mark.asyncio
-async def test_db_hit_skips_orchestration(test_factory, mock_state):
+async def test_db_hit_skips_orchestration(seeded_factory, mock_state):
     """Second call reads from DB — orchestration must not run again."""
     mock_orchestrate = AsyncMock(return_value=mock_state)
 
-    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+    with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
          patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
         prov = DatabaseMissionProvider()
 
@@ -86,15 +123,35 @@ async def test_db_hit_skips_orchestration(test_factory, mock_state):
 
 
 # ---------------------------------------------------------------------------
+# Module 07: 404 when MissionRecord does not exist
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_get_state_raises_404_when_mission_record_missing(test_factory, mock_state):
+    """get_state() must raise HTTP 404 when the MissionRecord is absent from the missions table."""
+    mock_orchestrate = AsyncMock(return_value=mock_state)
+
+    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+         patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
+        prov = DatabaseMissionProvider()
+        with pytest.raises(HTTPException) as exc_info:
+            await prov.get_state("nonexistent-mission")
+
+    assert exc_info.value.status_code == 404
+    assert "nonexistent-mission" in exc_info.value.detail
+    mock_orchestrate.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
 # await_invalidate → re-execution
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_await_invalidate_triggers_re_execution(test_factory, mock_state):
+async def test_await_invalidate_triggers_re_execution(seeded_factory, mock_state):
     """After invalidation, the next get_state() must re-execute orchestration."""
     mock_orchestrate = AsyncMock(return_value=mock_state)
 
-    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+    with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
          patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
         prov = DatabaseMissionProvider()
 
@@ -112,14 +169,14 @@ async def test_await_invalidate_triggers_re_execution(test_factory, mock_state):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_different_workflow_versions_do_not_share_cache(test_factory, mock_state):
+async def test_different_workflow_versions_do_not_share_cache(seeded_factory, mock_state):
     from app.core.config import settings
 
     mock_orchestrate = AsyncMock(return_value=mock_state)
     original_version = settings.workflow_version
 
     try:
-        with patch("app.services.mission_provider.SessionLocal", test_factory), \
+        with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
              patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
             prov = DatabaseMissionProvider()
 
@@ -140,10 +197,10 @@ async def test_different_workflow_versions_do_not_share_cache(test_factory, mock
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_persisted_state_round_trip_preserves_recommendation(test_factory, mock_state):
+async def test_persisted_state_round_trip_preserves_recommendation(seeded_factory, mock_state):
     mock_orchestrate = AsyncMock(return_value=mock_state)
 
-    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+    with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
          patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
         prov = DatabaseMissionProvider()
 
@@ -158,10 +215,10 @@ async def test_persisted_state_round_trip_preserves_recommendation(test_factory,
 
 
 @pytest.mark.asyncio
-async def test_persisted_state_round_trip_preserves_explainability(test_factory, mock_state):
+async def test_persisted_state_round_trip_preserves_explainability(seeded_factory, mock_state):
     mock_orchestrate = AsyncMock(return_value=mock_state)
 
-    with patch("app.services.mission_provider.SessionLocal", test_factory), \
+    with patch("app.services.mission_provider.SessionLocal", seeded_factory), \
          patch("app.services.mission_provider.run_mission_orchestration", mock_orchestrate):
         prov = DatabaseMissionProvider()
         await prov.get_state("m-test-full")

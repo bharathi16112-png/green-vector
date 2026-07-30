@@ -28,7 +28,7 @@ from typing import Optional
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import MissionStateCacheRecord
+from app.database.models import MissionRecord, MissionStateCacheRecord
 from app.schemas.domain import MissionState
 
 logger = logging.getLogger(__name__)
@@ -162,3 +162,42 @@ class MissionRepository:
             },
         )
         return deleted
+
+    # ------------------------------------------------------------------
+    # Module 07: Real Mission Data methods
+    # ------------------------------------------------------------------
+
+    async def get_mission(self, mission_id: str) -> Optional[MissionRecord]:
+        """Returns a single MissionRecord by primary key, or None."""
+        stmt = select(MissionRecord).where(MissionRecord.id == mission_id)
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def list_missions(
+        self,
+        status: Optional[str] = None,
+        assigned_dispatcher: Optional[str] = None,
+    ) -> list[MissionRecord]:
+        """
+        Returns all MissionRecords, with optional filters.
+        Returns [] when no records match — never raises.
+        """
+        stmt = select(MissionRecord)
+        if status is not None:
+            stmt = stmt.where(MissionRecord.status == status)
+        if assigned_dispatcher is not None:
+            stmt = stmt.where(MissionRecord.assigned_dispatcher == assigned_dispatcher)
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def seed_missions(self, records: list[MissionRecord]) -> int:
+        """
+        Bulk-inserts MissionRecords. Caller is responsible for checking
+        whether the table is empty before calling (idempotency guard).
+        Returns the number of records inserted.
+        """
+        for record in records:
+            self._session.add(record)
+        await self._session.flush()
+        logger.info("MissionRepository: seed_missions inserted", extra={"count": len(records)})
+        return len(records)

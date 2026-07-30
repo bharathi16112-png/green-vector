@@ -59,7 +59,10 @@ export function MissionBody({ state }: { state: MissionState }) {
           />
         )}
         {activeTab === 'map' && (
-          <ContrailIntelligencePanel missionId={state.mission.mission_id} />
+          <ContrailIntelligencePanel
+            missionId={state.mission.mission_id}
+            flightNumber={state.mission.flight_number}
+          />
         )}
         {activeTab === 'timeline' && (
           <TimelinePanel missionId={state.mission.mission_id} flightNumber={state.mission.flight_number} />

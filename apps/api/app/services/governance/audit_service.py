@@ -4,9 +4,14 @@ Audit Service — Module 06
 Returns a sequenced audit event log for a mission.
 
 Flow:  Router → get_audit_history() → DecisionRepository → governance_mapper → DTO
+
+Module 06.5: Raises HTTPException 503 when database is unavailable.
 """
 
 import logging
+
+from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.database.session import SessionLocal
 from app.repositories.decision_repository import DecisionRepository
@@ -22,10 +27,23 @@ async def get_audit_history(mission_id: str) -> AuditHistoryResponse:
 
     Events are sequenced (1, 2, 3 ...) chronologically so the audit trail
     is self-describing without requiring timestamps to be compared.
+
+    Raises:
+        HTTPException 503: Database connection unavailable.
     """
-    async with SessionLocal() as session:
-        repo = DecisionRepository(session)
-        records = await repo.get_decisions_for_mission(mission_id)
+    try:
+        async with SessionLocal() as session:
+            repo = DecisionRepository(session)
+            records = await repo.get_decisions_for_mission(mission_id)
+    except (OperationalError, SQLAlchemyError) as exc:
+        logger.error(
+            "get_audit_history: database unavailable",
+            extra={"mission_id": mission_id, "error": str(exc)},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection unavailable. Please try again in a few moments.",
+        ) from exc
 
     logger.info(
         "Audit history retrieved",

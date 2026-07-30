@@ -34,6 +34,9 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional
 
+from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+
 from app.core.config import settings
 from app.database.session import SessionLocal
 from app.schemas.domain import MissionState
@@ -188,39 +191,65 @@ class DatabaseMissionProvider(MissionProvider):
     async def get_state(self, mission_id: str) -> MissionState:
         from app.repositories.mission_repository import MissionRepository
 
-        async with SessionLocal() as session:
-            repo = MissionRepository(session)
-            state = await repo.get_state(
-                mission_id=mission_id,
-                workflow_version=settings.workflow_version,
-                mock_mode=settings.mock_mode,
-            )
+        try:
+            async with SessionLocal() as session:
+                repo = MissionRepository(session)
+                state = await repo.get_state(
+                    mission_id=mission_id,
+                    workflow_version=settings.workflow_version,
+                    mock_mode=settings.mock_mode,
+                )
 
-            if state is not None:
+                if state is not None:
+                    logger.info(
+                        "DatabaseMissionProvider: DB HIT",
+                        extra={
+                            "mission_id": mission_id,
+                            "workflow_version": settings.workflow_version,
+                        },
+                    )
+                    return state
+
                 logger.info(
-                    "DatabaseMissionProvider: DB HIT",
+                    "DatabaseMissionProvider: DB MISS — executing orchestration",
                     extra={
                         "mission_id": mission_id,
                         "workflow_version": settings.workflow_version,
                     },
                 )
+                # Check mission exists before running orchestration
+                mission_record = await repo.get_mission(mission_id)
+                if mission_record is None:
+                    raise HTTPException(status_code=404, detail=f"Mission {mission_id} not found")
+                state = await run_mission_orchestration(mission_id)
+                await repo.save_state(
+                    state=state,
+                    workflow_version=settings.workflow_version,
+                    mock_mode=settings.mock_mode,
+                )
+                await session.commit()
                 return state
-
-            logger.info(
-                "DatabaseMissionProvider: DB MISS — executing orchestration",
-                extra={
-                    "mission_id": mission_id,
-                    "workflow_version": settings.workflow_version,
-                },
+        except HTTPException:
+            # Re-raise HTTPExceptions as-is (already structured errors)
+            raise
+        except (OperationalError, SQLAlchemyError) as exc:
+            logger.error(
+                "DatabaseMissionProvider: database unavailable",
+                extra={"mission_id": mission_id, "error": str(exc)},
             )
-            state = await run_mission_orchestration(mission_id)
-            await repo.save_state(
-                state=state,
-                workflow_version=settings.workflow_version,
-                mock_mode=settings.mock_mode,
+            raise HTTPException(
+                status_code=503,
+                detail="Database connection unavailable. Please try again in a few moments.",
+            ) from exc
+        except Exception as exc:
+            logger.warning(
+                "DatabaseMissionProvider: mission not found or orchestration failed",
+                extra={"mission_id": mission_id, "error": str(exc)},
             )
-            await session.commit()
-            return state
+            raise HTTPException(
+                status_code=404,
+                detail=f"Mission {mission_id} not found",
+            ) from exc
 
     def invalidate(self, mission_id: str) -> None:
         """

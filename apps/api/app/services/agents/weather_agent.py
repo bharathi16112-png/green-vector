@@ -1,13 +1,20 @@
+import logging
 import time
-from .base import BaseAgent, ErrorStrategy
-from app.schemas.domain import MissionState, AgentStatus, AgentStatusEnum
+
 from app.schemas.agent_outputs import WeatherOutput
+from app.schemas.domain import AgentStatus, AgentStatusEnum, MissionState
+from app.services.agents.providers.weather.composite import CompositeWeatherProvider
+
+from .base import BaseAgent, ErrorStrategy
+
+logger = logging.getLogger(__name__)
+
 
 class WeatherAgent(BaseAgent):
     name = "Weather Intelligence"
     version = "1.0.0"
     description = "Analyses atmospheric conditions including ISSR layers, wind, turbulence, and temperature along the route."
-    error_strategy = ErrorStrategy.STOP_WORKFLOW
+    error_strategy = ErrorStrategy.GRACEFUL_DEGRADATION
 
     @property
     def input_type(self) -> type:
@@ -19,25 +26,62 @@ class WeatherAgent(BaseAgent):
 
     async def execute(self, state: MissionState) -> MissionState:
         start = time.time()
+        provider = CompositeWeatherProvider()
 
-        if not state.mock_mode:
-            raise NotImplementedError("Real weather provider (NOAA/ECMWF) to be integrated in Module 07")
+        try:
+            if state.mock_mode:
+                output = WeatherOutput(
+                    temperature=-42,
+                    humidity=78,
+                    wind_speed=120,
+                    turbulence="LOW",
+                )
+                state.context.weather = output
+                state.agents.append(
+                    AgentStatus(
+                        agent_name=self.name,
+                        status=AgentStatusEnum.COMPLETED,
+                        confidence=0.94,
+                        duration_ms=int((time.time() - start) * 1000),
+                        summary="Mock weather: clear conditions (dev)",
+                    )
+                )
+                return state
 
-        output = WeatherOutput(
-            temperature=-42,
-            humidity=78,
-            wind_speed=120,
-            turbulence="LOW"
-        )
-        state.context.weather = output
+            if state.mission is None:
+                raise RuntimeError("Missing mission overview for weather lookup")
 
-        state.agents.append(
-            AgentStatus(
-                agent_name=self.name,
-                status=AgentStatusEnum.COMPLETED,
-                confidence=0.94,
-                duration_ms=int((time.time() - start) * 1000),
-                summary="Clear conditions at LHR. Persistent ISSR layer at FL390–FL410 over North Atlantic. Headwinds averaging 65 kts."
+            origin = state.mission.origin
+            destination = state.mission.destination
+            data = await provider.fetch(origin, destination)
+
+            output = WeatherOutput(
+                temperature=float(data.temperature),
+                humidity=float(data.humidity),
+                wind_speed=float(data.wind_speed),
+                turbulence=str(data.turbulence),
             )
-        )
-        return state
+            state.context.weather = output
+            state.agents.append(
+                AgentStatus(
+                    agent_name=self.name,
+                    status=AgentStatusEnum.COMPLETED,
+                    confidence=0.9,
+                    duration_ms=int((time.time() - start) * 1000),
+                    summary=f"Weather from {data.source}",
+                )
+            )
+            return state
+
+        except Exception as exc:
+            logger.warning("WeatherAgent failed: %s", exc)
+            state.agents.append(
+                AgentStatus(
+                    agent_name=self.name,
+                    status=AgentStatusEnum.FAILED,
+                    confidence=0.0,
+                    duration_ms=int((time.time() - start) * 1000),
+                    summary=str(exc),
+                )
+            )
+            return state

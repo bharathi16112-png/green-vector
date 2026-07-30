@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import apiClient from '../../../lib/apiClient';
 
 export interface DecisionReadiness {
   status: 'READY' | 'REVIEW_REQUIRED' | 'BLOCKED';
@@ -70,9 +71,8 @@ export interface DecisionSummaryResponse {
 }
 
 const fetchDecisionSummary = async (missionId: string): Promise<DecisionSummaryResponse> => {
-  const res = await fetch(`/api/v1/missions/${missionId}/decision-summary`);
-  if (!res.ok) throw new Error('Failed to fetch decision summary');
-  return res.json();
+  const res = await apiClient.get<DecisionSummaryResponse>(`/missions/${missionId}/decision-summary`);
+  return res.data;
 };
 
 export function useDecisionSummary(missionId: string) {

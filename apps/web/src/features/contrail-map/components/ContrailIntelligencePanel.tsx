@@ -8,7 +8,7 @@ import { MapLegend } from './MapLegend';
 import { Loader2, AlertCircle } from 'lucide-react';
 import type { RouteScenario } from '../../../../../../packages/types';
 
-export function ContrailIntelligencePanel({ missionId }: { missionId: string }) {
+export function ContrailIntelligencePanel({ missionId, flightNumber }: { missionId: string; flightNumber?: string }) {
   const { data, isLoading, error } = useScenarios(missionId);
   const { selectedScenarioId } = useScenarioStore();
 
@@ -40,8 +40,13 @@ export function ContrailIntelligencePanel({ missionId }: { missionId: string }) 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[55vh] min-h-[400px]">
         
         {/* Main Map Area (2/3 width) */}
-        <div className="lg:col-span-2 relative rounded-lg border border-border overflow-hidden bg-background">
+        <div className="lg:col-span-2 relative rounded-lg border border-border overflow-hidden bg-background" style={{ minHeight: '400px' }}>
+          {/*
+            key forces a full remount whenever the mission changes so the map
+            is never stale between mission navigations.
+          */}
           <ContrailMap
+            key={`${missionId}-${data.issr_polygon.risk_level}`}
             currentRoute={currentScenario.waypoints}
             recommendedRoute={selectedScenario.waypoints}
             issrPolygon={data.issr_polygon}
@@ -49,6 +54,7 @@ export function ContrailIntelligencePanel({ missionId }: { missionId: string }) 
             showWeather={true}
             showWaypoints={true}
             showAircraftMarker={true}
+            flightNumber={flightNumber}
           />
           <MapLegend />
         </div>

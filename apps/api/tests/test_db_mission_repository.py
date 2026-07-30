@@ -70,13 +70,19 @@ async def test_state_round_trip_preserves_recommendation(db_session, mock_state)
 async def test_state_round_trip_preserves_audit(db_session, mock_state):
     """AuditMetadata (including decisions list) must survive round-trip."""
     from datetime import datetime, UTC
+    from app.schemas.domain import DecisionAuditEntry, DecisionEnum
     mock_state_with_decision = mock_state.model_copy(
         update={
             "audit": mock_state.audit.model_copy(
                 update={
                     "decisions": [
-                        {"decision": "APPROVE", "notes": "OK", "reviewer": "J. Davies",
-                         "timestamp": datetime.now(UTC).isoformat(), "audit_id": "AUD-TEST0001"}
+                        DecisionAuditEntry(
+                            decision=DecisionEnum.APPROVE,
+                            notes="OK",
+                            reviewer="J. Davies",
+                            timestamp=datetime.now(UTC),
+                            audit_id="AUD-TEST0001",
+                        )
                     ]
                 }
             )
@@ -93,8 +99,8 @@ async def test_state_round_trip_preserves_audit(db_session, mock_state):
         mock_mode=True,
     )
     assert len(retrieved.audit.decisions) == 1
-    assert retrieved.audit.decisions[0]["decision"] == "APPROVE"
-    assert retrieved.audit.decisions[0]["audit_id"] == "AUD-TEST0001"
+    assert retrieved.audit.decisions[0].decision == "APPROVE"
+    assert retrieved.audit.decisions[0].audit_id == "AUD-TEST0001"
 
 
 # ---------------------------------------------------------------------------

@@ -52,13 +52,23 @@ def _async_url(url: str) -> str:
 
 _engine_url = _async_url(settings.database_url)
 
-engine = create_async_engine(
-    _engine_url,
-    echo=False,          # Set True only in debug — logs every SQL statement
-    pool_pre_ping=True,  # Validates connections before checkout (Postgres guard)
-    # SQLite-specific: disable connection pooling — SQLite is single-writer
-    **({"connect_args": {"check_same_thread": False}} if "sqlite" in _engine_url else {}),
-)
+# Build engine kwargs — pool settings only apply to PostgreSQL.
+# SQLite uses NullPool (single-writer, no connection sharing).
+_engine_kwargs: dict = {
+    "echo": False,
+    "pool_pre_ping": True,
+}
+
+if "sqlite" in _engine_url:
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # PostgreSQL — use configurable pool settings from Settings (Module 07)
+    _engine_kwargs["pool_size"] = settings.db_pool_size
+    _engine_kwargs["max_overflow"] = settings.db_max_overflow
+    _engine_kwargs["pool_timeout"] = settings.db_pool_timeout
+    _engine_kwargs["pool_recycle"] = 1800  # Recycle stale connections every 30 min
+
+engine = create_async_engine(_engine_url, **_engine_kwargs)
 
 # ---------------------------------------------------------------------------
 # Session factory
